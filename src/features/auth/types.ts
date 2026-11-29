@@ -16,3 +16,10 @@ export type LoginResult = {
   tokenType: string;
   expiresAt: string;
 };
+
+export type RegisterInput = {
+  fullName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+};
