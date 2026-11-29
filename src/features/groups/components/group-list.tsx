@@ -76,7 +76,7 @@ export function GroupList({ onCreate }: { onCreate: () => void }) {
       ) : (
         <ul className={GRID}>
           {visible.map((group) => (
-            <li key={group.id}>
+            <li key={group.id} className="min-w-0">
               <GroupCard group={group} />
             </li>
           ))}
