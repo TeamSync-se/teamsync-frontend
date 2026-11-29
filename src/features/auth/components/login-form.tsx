@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { applyFieldErrors, errorMessage } from "@/lib/form-errors";
-import { safeNextPath, saveSession } from "@/lib/session";
-import { login } from "../api";
+import { clearSession, safeNextPath, saveSession } from "@/lib/session";
+import { getCurrentUser, login } from "../api";
 import { loginSchema } from "../schemas";
 import type { LoginInput } from "../types";
 
@@ -30,8 +30,12 @@ export function LoginForm() {
     try {
       const result = await login(values);
       saveSession(result.accessToken, result.expiresAt);
+      // Xác nhận token dùng được trước khi rời trang đăng nhập.
+      await getCurrentUser();
       router.replace(safeNextPath(searchParams.get("next")));
     } catch (error) {
+      // Không để lại phiên dở dang, nếu không proxy sẽ coi là đã đăng nhập.
+      clearSession();
       if (!applyFieldErrors(error, setError, ["email", "password"])) {
         setError("root", { message: errorMessage(error) });
       }
