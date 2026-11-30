@@ -10,22 +10,34 @@ export const meetingKeys = {
   all: ["meetings"] as const,
   list: (
     groupId: number | null,
-    status: MeetingFilterStatus,
+    status: MeetingFilterStatus | undefined,
     page: number,
     size: number,
-  ) => [...meetingKeys.all, "list", groupId, status, page, size] as const,
+  ) =>
+    [
+      ...meetingKeys.all,
+      "list",
+      groupId,
+      status ?? "DEFAULT",
+      page,
+      size,
+    ] as const,
 };
 
-type UseGroupMeetingsParams = {
-  status: MeetingFilterStatus;
-  page: number;
+export type UseGroupMeetingsParams = {
+  status?: MeetingFilterStatus;
+  page?: number;
   size?: number;
 };
 
 /** Lấy danh sách cuộc họp của nhóm theo bộ lọc và trang hiện tại. */
 export function useGroupMeetings(
   groupId: number | null,
-  { status, page, size = MEETING_LIST_PAGE_SIZE }: UseGroupMeetingsParams,
+  {
+    status,
+    page = 0,
+    size = MEETING_LIST_PAGE_SIZE,
+  }: UseGroupMeetingsParams = {},
 ) {
   return useQuery({
     queryKey: meetingKeys.list(groupId, status, page, size),

@@ -1,19 +1,9 @@
-import {
-  Calendar,
-  CalendarCheck2,
-  Clock,
-  Users,
-  Video,
-  Vote,
-} from "lucide-react";
+import { Calendar, CalendarCheck2, Clock, Users, Video, Vote } from "lucide-react";
 import Link from "next/link";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { MeetingActionNeededBadge } from "@/features/meetings/components/meeting-action-badge";
 import { MeetingStatusBadge } from "@/features/meetings/components/meeting-status-badge";
-import {
-  formatConfirmedSchedule,
-  parseSafeExternalLink,
-} from "@/features/meetings/format";
+import { formatConfirmedSchedule, parseSafeExternalLink } from "@/features/meetings/format";
 import type { MeetingSummary } from "@/features/meetings/types";
 
 type MeetingTableRowProps = {
@@ -94,7 +84,7 @@ export function MeetingTableRow({ groupId, meeting }: MeetingTableRowProps) {
         </div>
       </TableCell>
       <TableCell className="whitespace-nowrap align-top">
-        {isVoting || !schedule ? (
+        {isVoting ? (
           <div className="flex flex-col gap-1">
             <span className="inline-flex items-center gap-1.5 text-label-md text-primary-text">
               <Clock className="size-4 text-primary-container" aria-hidden="true" />
@@ -104,7 +94,7 @@ export function MeetingTableRow({ groupId, meeting }: MeetingTableRowProps) {
               {meeting.slotCount} khung giờ đề xuất
             </span>
           </div>
-        ) : (
+        ) : schedule ? (
           <div className="flex flex-col gap-1">
             <span className="inline-flex items-center gap-1.5 text-label-md text-primary-text">
               <Calendar className="size-4 text-secondary-text" aria-hidden="true" />
@@ -115,6 +105,11 @@ export function MeetingTableRow({ groupId, meeting }: MeetingTableRowProps) {
               {schedule.timeText}
             </span>
           </div>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-label-sm text-secondary-text">
+            <Calendar className="size-4 text-secondary-text" aria-hidden="true" />
+            Chưa có thời gian chốt
+          </span>
         )}
       </TableCell>
       <TableCell className="whitespace-nowrap align-top">

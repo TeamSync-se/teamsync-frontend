@@ -27,7 +27,7 @@ export function MeetingPagination({
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-label-sm text-secondary-text sm:flex-row sm:items-center sm:justify-between">
       <p>
-        {safeTotalPages <= 1
+        {itemCount === 0 || safeTotalPages <= 1
           ? `Hiển thị ${itemCount} trên tổng số ${totalItems} cuộc họp`
           : `Hiển thị ${start}–${end} trên tổng số ${totalItems} cuộc họp`}
       </p>
@@ -35,7 +35,7 @@ export function MeetingPagination({
         <Button
           variant="secondary"
           disabled={page <= 0}
-          onClick={() => onPageChange(page - 1)}
+          onClick={() => onPageChange(Math.min(page - 1, safeTotalPages - 1))}
           className="h-8 px-3 text-label-sm"
         >
           Trước

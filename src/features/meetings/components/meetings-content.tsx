@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { MeetingCardList } from "@/features/meetings/components/meeting-card-list";
 import { MeetingFilterTabs } from "@/features/meetings/components/meeting-filter-tabs";
 import { MeetingListEmpty } from "@/features/meetings/components/meeting-list-empty";
@@ -30,6 +31,11 @@ export function MeetingsContent({ groupId }: MeetingsContentProps) {
   const { data, isPending, isFetching, isError, error, refetch } =
     useGroupMeetings(groupId, { status, page, size: MEETING_LIST_PAGE_SIZE });
 
+  const isOutOfRangePage = Boolean(
+    data && data.items.length === 0 && data.totalItems > 0 && page > 0,
+  );
+  const lastValidPage = data ? Math.max(0, data.totalPages - 1) : 0;
+
   const handleStatusChange = (nextStatus: MeetingFilterStatus) => {
     setStatus(nextStatus);
     setPage(0);
@@ -48,7 +54,16 @@ export function MeetingsContent({ groupId }: MeetingsContentProps) {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-headline-lg text-primary-text">Lịch họp</h1>
             {data ? (
-              <Badge tone="neutral">{data.totalItems} cuộc họp</Badge>
+              <Badge tone="neutral">
+                {status === "ALL"
+                  ? `${data.totalItems} cuộc họp`
+                  : `${data.totalItems} phù hợp`}
+              </Badge>
+            ) : !isError ? (
+              <span
+                aria-hidden="true"
+                className="inline-block h-5.5 w-20 animate-pulse rounded-md border border-border bg-surface-container-low"
+              />
             ) : null}
           </div>
           <p className="max-w-2xl text-body-md text-secondary-text">
@@ -77,6 +92,28 @@ export function MeetingsContent({ groupId }: MeetingsContentProps) {
             void refetch();
           }}
         />
+      ) : isOutOfRangePage && data ? (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-surface px-4 py-8 text-center">
+            <p className="text-body-md text-secondary-text">
+              Trang hiện tại không còn cuộc họp nào.
+            </p>
+            <Button
+              variant="secondary"
+              onClick={() => setPage(lastValidPage)}
+            >
+              Về trang cuối
+            </Button>
+          </div>
+          <MeetingPagination
+            page={data.page}
+            size={data.size}
+            itemCount={data.items.length}
+            totalItems={data.totalItems}
+            totalPages={data.totalPages}
+            onPageChange={setPage}
+          />
+        </div>
       ) : data && data.items.length > 0 ? (
         <div className="flex flex-col gap-4">
           <MeetingTable groupId={groupId} meetings={data.items} />

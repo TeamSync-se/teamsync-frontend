@@ -68,7 +68,7 @@ export function MeetingCard({ groupId, meeting }: MeetingCardProps) {
       </div>
 
       <div className="flex flex-col gap-1.5 border-t border-border pt-3 text-label-sm text-secondary-text">
-        {isVoting || !schedule ? (
+        {isVoting ? (
           <>
             <p className="flex items-center gap-1.5 text-primary-text">
               <Clock className="size-4 shrink-0 text-primary-container" aria-hidden="true" />
@@ -84,10 +84,16 @@ export function MeetingCard({ groupId, meeting }: MeetingCardProps) {
           </>
         ) : (
           <>
-            <p className="flex items-center gap-1.5 text-primary-text">
+            <p
+              className={`flex items-center gap-1.5 ${
+                schedule ? "text-primary-text" : "text-secondary-text"
+              }`}
+            >
               <Calendar className="size-4 shrink-0 text-secondary-text" aria-hidden="true" />
               <span>
-                {schedule.dateText} · {schedule.timeText}
+                {schedule
+                  ? `${schedule.dateText} · ${schedule.timeText}`
+                  : "Chưa có thời gian chốt"}
               </span>
             </p>
             {externalLink ? (

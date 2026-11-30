@@ -11,7 +11,7 @@ const timeFormatter = new Intl.DateTimeFormat("vi-VN", {
   timeZone: VIETNAM_TIMEZONE,
   hour: "2-digit",
   minute: "2-digit",
-  hour12: false,
+  hourCycle: "h23",
 });
 
 export type ConfirmedScheduleDisplay = {
@@ -40,7 +40,11 @@ export function formatConfirmedSchedule(
 
   const startDate = new Date(startTimeIso);
   const endDate = new Date(endTimeIso);
-  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+  if (
+    Number.isNaN(startDate.getTime()) ||
+    Number.isNaN(endDate.getTime()) ||
+    endDate.getTime() <= startDate.getTime()
+  ) {
     return null;
   }
 

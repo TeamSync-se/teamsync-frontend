@@ -1,18 +1,27 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import {
+  QueryClient,
+  QueryClientContext,
+  QueryClientProvider,
+} from "@tanstack/react-query";
+import { useContext, useState, type ReactNode } from "react";
 
 type MeetingsQueryProviderProps = {
   children: ReactNode;
 };
 
-/** Provider dùng chung một QueryClient cho toàn bộ route con của phân hệ cuộc họp. */
+/**
+ * Dùng chung QueryClient từ layout cha nếu đã có (ví dụ QueryProvider của `(app)`),
+ * chỉ tạo provider cục bộ khi chưa có provider phía trên.
+ */
 export function MeetingsQueryProvider({
   children,
 }: MeetingsQueryProviderProps) {
-  const [queryClient] = useState(
+  const existingClient = useContext(QueryClientContext);
+  const [fallbackClient] = useState(
     () =>
+      existingClient ??
       new QueryClient({
         defaultOptions: {
           queries: {
@@ -23,7 +32,13 @@ export function MeetingsQueryProvider({
       }),
   );
 
+  if (existingClient) {
+    return <>{children}</>;
+  }
+
   return (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={fallbackClient}>
+      {children}
+    </QueryClientProvider>
   );
 }

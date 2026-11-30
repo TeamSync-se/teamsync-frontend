@@ -7,9 +7,24 @@ import type { MeetingFilterStatus } from "@/features/meetings/types";
 
 type MeetingListEmptyProps = {
   groupId: number;
-  filter: MeetingFilterStatus;
+  filter?: MeetingFilterStatus;
   onResetFilter: () => void;
 };
+
+function getEmptyFilterHint(filter?: MeetingFilterStatus): string {
+  switch (filter) {
+    case "CONFIRMED":
+      return "Chưa có cuộc họp nào đã chốt lịch.";
+    case "VOTING":
+      return "Hiện không có cuộc họp nào đang lấy ý kiến bình chọn.";
+    case "UPCOMING":
+      return "Hiện không có cuộc họp nào đã chốt lịch sắp diễn ra.";
+    case "PAST":
+      return "Chưa có cuộc họp nào đã diễn ra.";
+    default:
+      return "Hiện không có cuộc họp nào đang bình chọn hoặc sắp diễn ra.";
+  }
+}
 
 /** Trạng thái rỗng: phân biệt nhóm chưa có cuộc họp với không khớp bộ lọc. */
 export function MeetingListEmpty({
@@ -18,10 +33,6 @@ export function MeetingListEmpty({
   onResetFilter,
 }: MeetingListEmptyProps) {
   const isAll = filter === "ALL";
-  const emptyHint =
-    filter === "CONFIRMED"
-      ? "Chưa có cuộc họp nào đã chốt lịch."
-      : "Hiện không có cuộc họp nào đang lấy ý kiến bình chọn.";
 
   return (
     <section className="flex flex-col items-center rounded-lg border border-border bg-surface px-4 py-12 text-center">
@@ -37,7 +48,7 @@ export function MeetingListEmpty({
       <p className="mt-1 max-w-md text-body-md text-secondary-text">
         {isAll
           ? "Tạo cuộc họp đầu tiên để đề xuất khung giờ và lấy ý kiến các thành viên trong nhóm."
-          : emptyHint}
+          : getEmptyFilterHint(filter)}
       </p>
       <div className="mt-5">
         {isAll ? (
