@@ -29,5 +29,17 @@ export function getAccessToken(): string | null {
 
 /** Chỉ nhận đường dẫn nội bộ, để `?next=` không dẫn người dùng sang trang khác. */
 export function safeNextPath(next: string | null): string {
-  return next && /^\/(?![/\\])/.test(next) ? next : "/dashboard";
+  if (!next?.startsWith("/")) return "/dashboard";
+
+  try {
+    const origin = window.location.origin;
+    const url = new URL(next, origin);
+    // Đường dẫn bắt đầu bằng // có thể lại bị hiểu là URL sang tên miền khác.
+    if (url.origin !== origin || url.pathname.startsWith("//")) {
+      return "/dashboard";
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return "/dashboard";
+  }
 }
