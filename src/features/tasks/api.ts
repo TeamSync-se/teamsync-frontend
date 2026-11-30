@@ -13,8 +13,8 @@ type ApiCallOptions = {
   signal?: AbortSignal;
 };
 
-/** TODO(#20): trạng thái mock cho `/groups/4/tasks` khi tái hiện lỗi kép ở bộ lọc; xóa khi nối API thật. */
-let mockGroup4MembersBroken = false;
+/** TODO(#20): giả lập một lỗi tải thành viên khi thử kịch bản lỗi kép ở `/groups/4/tasks`. */
+let mockGroup4MembersFailure: "idle" | "pending" | "consumed" = "idle";
 
 function waitWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
   if (signal?.aborted) {
@@ -79,21 +79,17 @@ export async function getGroupTasks(
 ): Promise<Page<TaskSummary>> {
   // TODO(#20): nối API thật GET /api/groups/{groupId}/tasks (BE #23) qua apiFetch
   const normalized = normalizeTaskListQuery(query);
-  const storePreview = MOCK_GROUP_TASK_STORES.get(groupId);
   const hasFilter = Boolean(
     normalized.q ||
       normalized.status ||
       normalized.assigneeId !== undefined,
   );
-  if (storePreview?.failOnFilteredTasks && !hasFilter) {
-    mockGroup4MembersBroken = false;
-  }
   await waitWithSignal(180, options.signal);
 
   const store = getMockStoreOrThrow(groupId);
   if (store.failOnFilteredTasks && hasFilter) {
-    if (normalized.assigneeId !== undefined) {
-      mockGroup4MembersBroken = true;
+    if (normalized.assigneeId !== undefined && mockGroup4MembersFailure === "idle") {
+      mockGroup4MembersFailure = "pending";
     }
     throw new ApiError(
       500,
@@ -185,10 +181,12 @@ export async function getTaskAssigneeOptions(
   await waitWithSignal(160, options.signal);
 
   const store = getMockStoreOrThrow(groupId);
-  if (
-    store.memberLoadFails ||
-    (store.failOnFilteredTasks && mockGroup4MembersBroken)
-  ) {
+  const shouldFailOnce =
+    store.failOnFilteredTasks && mockGroup4MembersFailure === "pending";
+  if (shouldFailOnce) {
+    mockGroup4MembersFailure = "consumed";
+  }
+  if (store.memberLoadFails || shouldFailOnce) {
     throw new ApiError(
       500,
       "Không tải được danh sách thành viên. Vui lòng thử lại.",
