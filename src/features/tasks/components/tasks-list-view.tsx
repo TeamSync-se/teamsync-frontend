@@ -14,6 +14,7 @@ import { DEFAULT_TASK_PAGE_SIZE } from "@/features/tasks/constants";
 import { parsePositiveIntId } from "@/features/tasks/format";
 import {
   useGroupTasks,
+  useGroupUnfilteredTasks,
   useTaskAssigneeOptions,
   useTaskListFilters,
 } from "@/features/tasks/hooks";
@@ -26,7 +27,6 @@ type TasksListViewProps = {
 /** Màn hình danh sách nhiệm vụ của nhóm (6.1 — `/groups/[groupId]/tasks`). */
 export function TasksListView({ rawGroupId }: TasksListViewProps) {
   const groupId = parsePositiveIntId(rawGroupId);
-
   if (groupId === null) {
     return (
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
@@ -34,7 +34,6 @@ export function TasksListView({ rawGroupId }: TasksListViewProps) {
       </div>
     );
   }
-
   return <TasksListContent key={groupId} groupId={groupId} />;
 }
 
@@ -48,16 +47,18 @@ function TasksListContent({ groupId }: { groupId: number }) {
     size: DEFAULT_TASK_PAGE_SIZE,
   });
   const membersQuery = useTaskAssigneeOptions(groupId);
-
+  const pageData = tasksQuery.data;
+  const shouldVerifyEmptyGroup = filters.hasActiveFilters && pageData?.totalItems === 0;
+  const unfilteredQuery = useGroupUnfilteredTasks(groupId, shouldVerifyEmptyGroup);
   const membersError = membersQuery.isError
     ? membersQuery.error instanceof ApiError
       ? membersQuery.error.message
       : "Không tải được danh sách thành viên. Vui lòng thử lại."
     : null;
-
-  const pageData = tasksQuery.data;
-  const hideFiltersForFatalError =
-    tasksQuery.isError && !filters.hasActiveFilters;
+  const hideFiltersForFatalError = tasksQuery.isError && !filters.hasActiveFilters;
+  const isWaitingUnfilteredCheck =
+    shouldVerifyEmptyGroup && unfilteredQuery.data === undefined && unfilteredQuery.isFetching;
+  const isGroupEmpty = !filters.hasActiveFilters || unfilteredQuery.data?.totalItems === 0;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
@@ -68,24 +69,22 @@ function TasksListContent({ groupId }: { groupId: number }) {
             Quản lý và theo dõi danh sách công việc trong nhóm.
           </p>
         </div>
-
-        {!hideFiltersForFatalError && (
+        {!hideFiltersForFatalError && !tasksQuery.isError && (
           <div className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-surface px-3 text-label-md text-secondary-text">
             <span>Tổng số:</span>
-            {tasksQuery.isPending ? (
+            {tasksQuery.isPending || pageData === undefined ? (
               <span
                 aria-hidden="true"
                 className="inline-block h-4 w-16 animate-pulse rounded-md bg-surface-container"
               />
             ) : (
               <span className="font-semibold text-primary-text">
-                {pageData?.totalItems ?? 0} nhiệm vụ
+                {pageData.totalItems} nhiệm vụ
               </span>
             )}
           </div>
         )}
       </div>
-
       {!hideFiltersForFatalError && (
         <TaskFiltersBar
           searchValue={filters.searchInput}
@@ -96,14 +95,11 @@ function TasksListContent({ groupId }: { groupId: number }) {
           onAssigneeChange={filters.handleAssigneeChange}
           members={membersQuery.data ?? []}
           isLoadingMembers={membersQuery.isPending}
-          membersError={tasksQuery.isError ? null : membersError}
-          onRetryMembers={() => {
-            void membersQuery.refetch();
-          }}
+          membersError={membersError}
+          onRetryMembers={() => void membersQuery.refetch()}
         />
       )}
-
-      {tasksQuery.isPending ? (
+      {tasksQuery.isPending || isWaitingUnfilteredCheck ? (
         <TasksListSkeleton />
       ) : tasksQuery.isError || !pageData ? (
         <TasksErrorState
@@ -119,11 +115,11 @@ function TasksListContent({ groupId }: { groupId: number }) {
       ) : pageData.totalPages > 0 && filters.page >= pageData.totalPages ? (
         <TasksOutOfRangeState
           totalPages={pageData.totalPages}
-          onResetPage={() => filters.setPage(0)}
+          onResetPage={() => filters.handlePageChange(0)}
         />
       ) : pageData.items.length === 0 ? (
         <TasksListEmpty
-          hasActiveFilters={filters.hasActiveFilters}
+          isFilteredEmpty={!isGroupEmpty}
           onClearFilters={filters.clearAllFilters}
         />
       ) : (
@@ -137,7 +133,9 @@ function TasksListContent({ groupId }: { groupId: number }) {
             totalPages={pageData.totalPages}
             itemCount={pageData.items.length}
             isFetching={tasksQuery.isFetching}
-            onPageChange={filters.setPage}
+            focusDirection={filters.focusDirection}
+            onFocusRestored={filters.clearFocusDirection}
+            onPageChange={filters.handlePageChange}
           />
         </div>
       )}

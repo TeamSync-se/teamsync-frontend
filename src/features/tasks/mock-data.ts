@@ -299,10 +299,39 @@ const GROUP_3_DETAILS: TaskDetail[] = [
   },
 ];
 
+const GROUP_4_DETAILS: TaskDetail[] = [
+  {
+    id: 401,
+    groupId: 4,
+    title: "Kiểm tra giữ lỗi bộ lọc khi API tìm kiếm thất bại",
+    description:
+      "Dùng để kiểm chứng tổng số không tự rơi về 0 và lỗi thành viên không bị che khi đang lọc.",
+    status: "TODO",
+    dueDate: "2026-12-06",
+    assignee: AN,
+    creator: TUAN,
+    createdAt: "2026-11-26T02:00:00Z",
+    updatedAt: "2026-11-26T02:00:00Z",
+  },
+  {
+    id: 402,
+    groupId: 4,
+    title: "Đối chiếu trạng thái tải lại thành viên sau khi bỏ lọc",
+    description: null,
+    status: "IN_PROGRESS",
+    dueDate: "2026-12-09",
+    assignee: TUAN,
+    creator: TUAN,
+    createdAt: "2026-11-27T04:00:00Z",
+    updatedAt: "2026-11-27T04:00:00Z",
+  },
+];
+
 export type MockGroupTaskStore = {
   members: TaskMemberOption[];
   tasks: TaskDetail[];
   memberLoadFails?: boolean;
+  failOnFilteredTasks?: boolean;
 };
 
 export const MOCK_GROUP_TASK_STORES: ReadonlyMap<number, MockGroupTaskStore> =
@@ -310,4 +339,12 @@ export const MOCK_GROUP_TASK_STORES: ReadonlyMap<number, MockGroupTaskStore> =
     [1, { members: GROUP_1_MEMBERS, tasks: toDetails(1, GROUP_1_RAW) }],
     [2, { members: [TUAN, AN], tasks: [] }],
     [3, { members: GROUP_1_MEMBERS, tasks: GROUP_3_DETAILS, memberLoadFails: true }],
+    [
+      4,
+      {
+        members: [TUAN, AN],
+        tasks: GROUP_4_DETAILS,
+        failOnFilteredTasks: true,
+      },
+    ],
   ]);

@@ -1,17 +1,20 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getGroupTasks,
   getTaskAssigneeOptions,
   getTaskDetail,
 } from "@/features/tasks/api";
+import { DEFAULT_TASK_PAGE_SIZE } from "@/features/tasks/constants";
 import { normalizeTaskListQuery } from "@/features/tasks/format";
+import type { Page } from "@/lib/api-types";
 import type {
   NormalizedTaskListQuery,
   TaskListQuery,
   TaskStatus,
+  TaskSummary,
 } from "@/features/tasks/types";
 
 export const taskKeys = {
@@ -41,6 +44,32 @@ export function useGroupTasks(
       return getGroupTasks(groupId, normalized, { signal });
     },
     enabled: groupId !== null,
+  });
+}
+
+/** Đọc hoặc tải bù trang đầu không lọc của nhóm để phân biệt nhóm vốn trống với lọc không khớp. */
+export function useGroupUnfilteredTasks(
+  groupId: number | null,
+  shouldFetchIfMissing: boolean,
+) {
+  const baseQuery = normalizeTaskListQuery({
+    page: 0,
+    size: DEFAULT_TASK_PAGE_SIZE,
+  });
+  const queryClient = useQueryClient();
+  const cached = queryClient.getQueryData<Page<TaskSummary>>(
+    taskKeys.list(groupId, baseQuery),
+  );
+
+  return useQuery({
+    queryKey: taskKeys.list(groupId, baseQuery),
+    queryFn: ({ signal }) => {
+      if (groupId === null) {
+        throw new Error("Mã nhóm không hợp lệ.");
+      }
+      return getGroupTasks(groupId, baseQuery, { signal });
+    },
+    enabled: groupId !== null && shouldFetchIfMissing && cached === undefined,
   });
 }
 
@@ -82,7 +111,12 @@ export function useTaskListFilters() {
   const [status, setStatus] = useState<TaskStatus | undefined>(undefined);
   const [assigneeId, setAssigneeId] = useState<number | undefined>(undefined);
   const [page, setPage] = useState(0);
+  const [focusDirection, setFocusDirection] = useState<"prev" | "next" | null>(
+    null,
+  );
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearFocusDirection = useCallback(() => setFocusDirection(null), []);
 
   function clearPendingTimer() {
     if (timerRef.current !== null) {
@@ -95,6 +129,7 @@ export function useTaskListFilters() {
 
   function handleSearchChange(nextValue: string) {
     setSearchInput(nextValue);
+    setFocusDirection(null);
     clearPendingTimer();
     if (nextValue.trim() === "") {
       setAppliedQ("");
@@ -110,12 +145,19 @@ export function useTaskListFilters() {
 
   function handleStatusChange(nextStatus: TaskStatus | undefined) {
     setStatus(nextStatus);
+    setFocusDirection(null);
     setPage(0);
   }
 
   function handleAssigneeChange(nextAssigneeId: number | undefined) {
     setAssigneeId(nextAssigneeId);
+    setFocusDirection(null);
     setPage(0);
+  }
+
+  function handlePageChange(nextPage: number, direction?: "prev" | "next") {
+    setFocusDirection(direction ?? null);
+    setPage(nextPage);
   }
 
   function clearAllFilters() {
@@ -124,6 +166,7 @@ export function useTaskListFilters() {
     setAppliedQ("");
     setStatus(undefined);
     setAssigneeId(undefined);
+    setFocusDirection(null);
     setPage(0);
   }
 
@@ -138,11 +181,13 @@ export function useTaskListFilters() {
     status,
     assigneeId,
     page,
-    setPage,
+    focusDirection,
+    clearFocusDirection,
     hasActiveFilters,
     handleSearchChange,
     handleStatusChange,
     handleAssigneeChange,
+    handlePageChange,
     clearAllFilters,
   };
 }

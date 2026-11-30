@@ -28,16 +28,16 @@ export function TasksListSkeleton() {
 }
 
 type TasksListEmptyProps = {
-  hasActiveFilters: boolean;
+  isFilteredEmpty: boolean;
   onClearFilters: () => void;
 };
 
 /** Phân biệt nhóm chưa có nhiệm vụ với không có kết quả phù hợp bộ lọc. */
 export function TasksListEmpty({
-  hasActiveFilters,
+  isFilteredEmpty,
   onClearFilters,
 }: TasksListEmptyProps) {
-  if (hasActiveFilters) {
+  if (isFilteredEmpty) {
     return (
       <Card className="flex flex-col items-center gap-3 py-10 text-center">
         <SearchX className="size-10 text-secondary-text" aria-hidden="true" />
