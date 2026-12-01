@@ -1,0 +1,198 @@
+import { ApiError } from "@/lib/api-client";
+import type { Page } from "@/lib/api-types";
+import { normalizeTaskListQuery } from "@/features/tasks/format";
+import { MOCK_GROUP_TASK_STORES } from "@/features/tasks/mock-data";
+import type {
+  TaskDetail,
+  TaskListQuery,
+  TaskMemberOption,
+  TaskSummary,
+} from "@/features/tasks/types";
+
+type ApiCallOptions = {
+  signal?: AbortSignal;
+};
+
+/** TODO(#20): giả lập một lỗi tải thành viên khi thử kịch bản lỗi kép ở `/groups/4/tasks`. */
+let mockGroup4MembersFailure: "idle" | "pending" | "consumed" = "idle";
+
+function waitWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(new DOMException("Aborted", "AbortError"));
+  }
+
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", handleAbort);
+      resolve();
+    }, ms);
+
+    function handleAbort() {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    }
+
+    signal?.addEventListener("abort", handleAbort, { once: true });
+  });
+}
+
+function getMockStoreOrThrow(groupId: number) {
+  if (groupId === 500) {
+    throw new ApiError(
+      500,
+      "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
+      "INTERNAL_ERROR",
+    );
+  }
+
+  const store = MOCK_GROUP_TASK_STORES.get(groupId);
+  if (!store) {
+    throw new ApiError(
+      404,
+      "Không tìm thấy nhóm hoặc bạn không thuộc nhóm này.",
+      "NOT_FOUND",
+    );
+  }
+  return store;
+}
+
+function toTaskSummary(detail: TaskDetail): TaskSummary {
+  return {
+    id: detail.id,
+    title: detail.title,
+    status: detail.status,
+    dueDate: detail.dueDate,
+    assignee: { ...detail.assignee },
+    creator: { ...detail.creator },
+    createdAt: detail.createdAt,
+  };
+}
+
+/**
+ * Lấy danh sách nhiệm vụ của nhóm có tìm kiếm, lọc kết hợp và phân trang.
+ * Khớp mục 4 của `docs/api/tasks.md` (`dueDate` tăng dần, rồi `id` tăng dần).
+ */
+export async function getGroupTasks(
+  groupId: number,
+  query: TaskListQuery = {},
+  options: ApiCallOptions = {},
+): Promise<Page<TaskSummary>> {
+  // TODO(#20): nối API thật GET /api/groups/{groupId}/tasks (BE #23) qua apiFetch
+  const normalized = normalizeTaskListQuery(query);
+  const hasFilter = Boolean(
+    normalized.q ||
+      normalized.status ||
+      normalized.assigneeId !== undefined,
+  );
+  await waitWithSignal(180, options.signal);
+
+  const store = getMockStoreOrThrow(groupId);
+  if (store.failOnFilteredTasks && hasFilter) {
+    if (normalized.assigneeId !== undefined && mockGroup4MembersFailure === "idle") {
+      mockGroup4MembersFailure = "pending";
+    }
+    throw new ApiError(
+      500,
+      "Không thể tải danh sách nhiệm vụ theo bộ lọc. Vui lòng thử lại.",
+      "INTERNAL_ERROR",
+    );
+  }
+  const keyword = normalized.q?.toLocaleLowerCase("vi");
+
+  const matched = store.tasks
+    .filter((task) => {
+      if (keyword && !task.title.toLocaleLowerCase("vi").includes(keyword)) {
+        return false;
+      }
+      if (normalized.status && task.status !== normalized.status) {
+        return false;
+      }
+      if (
+        normalized.assigneeId !== undefined &&
+        task.assignee.id !== normalized.assigneeId
+      ) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const dueDiff = a.dueDate.localeCompare(b.dueDate);
+      return dueDiff !== 0 ? dueDiff : a.id - b.id;
+    });
+
+  const start = normalized.page * normalized.size;
+  const items = matched.slice(start, start + normalized.size).map(toTaskSummary);
+  const totalItems = matched.length;
+  const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / normalized.size);
+
+  return {
+    items,
+    page: normalized.page,
+    size: normalized.size,
+    totalItems,
+    totalPages,
+  };
+}
+
+/**
+ * Lấy chi tiết một nhiệm vụ thuộc nhóm `groupId`. Khớp mục 5 của `docs/api/tasks.md`.
+ */
+export async function getTaskDetail(
+  groupId: number,
+  taskId: number,
+  options: ApiCallOptions = {},
+): Promise<TaskDetail> {
+  // TODO(#20): nối API thật GET /api/groups/{groupId}/tasks/{taskId} (BE #23) qua apiFetch
+  await waitWithSignal(180, options.signal);
+
+  if (taskId === 500) {
+    throw new ApiError(
+      500,
+      "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
+      "INTERNAL_ERROR",
+    );
+  }
+
+  const store = getMockStoreOrThrow(groupId);
+  const found = store.tasks.find((item) => item.id === taskId);
+  if (!found) {
+    throw new ApiError(
+      404,
+      "Không tìm thấy nhiệm vụ hoặc bạn không thuộc nhóm này.",
+      "NOT_FOUND",
+    );
+  }
+
+  return {
+    ...found,
+    assignee: { ...found.assignee },
+    creator: { ...found.creator },
+  };
+}
+
+/**
+ * Lấy danh sách thành viên hiện tại của nhóm để dùng trong bộ lọc người phụ trách.
+ */
+export async function getTaskAssigneeOptions(
+  groupId: number,
+  options: ApiCallOptions = {},
+): Promise<TaskMemberOption[]> {
+  // TODO(#20): nối API thật danh sách thành viên nhóm (BE #14) qua apiFetch và map về TaskMemberOption
+  await waitWithSignal(160, options.signal);
+
+  const store = getMockStoreOrThrow(groupId);
+  const shouldFailOnce =
+    store.failOnFilteredTasks && mockGroup4MembersFailure === "pending";
+  if (shouldFailOnce) {
+    mockGroup4MembersFailure = "consumed";
+  }
+  if (store.memberLoadFails || shouldFailOnce) {
+    throw new ApiError(
+      500,
+      "Không tải được danh sách thành viên. Vui lòng thử lại.",
+      "INTERNAL_ERROR",
+    );
+  }
+
+  return store.members.map((member) => ({ ...member }));
+}
