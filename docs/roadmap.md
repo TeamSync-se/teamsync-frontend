@@ -26,23 +26,23 @@ Tài liệu này nói frontend sẽ đi từ template hiện tại tới sản p
 - [x] Thành phần cơ bản trong `components/ui`: Button, Input, Card, Modal, Badge, Table.
 - [x] Khung trang đã đăng nhập (sidebar, header) và khung trang chưa đăng nhập.
 - [x] `lib/api-client.ts`, `lib/env.ts`, cách xử lý lỗi chung.
-- [ ] Cơ chế giữ phiên và chặn trang khi chưa đăng nhập: token Bearer lưu cookie do frontend đặt, chặn trang bằng `proxy.ts` (quyết định đã chốt, xem mục "Quyết định").
-- [ ] Cập nhật `lib/api-client.ts` theo quy ước API chung của backend (`docs/api/conventions.md` ở repo backend): đọc lỗi `problem+json` (`code`, `detail`, `errors`), gắn header `Authorization`, xử lý `401`, kiểu `Page<T>`.
+- [x] Cơ chế giữ phiên và chặn trang khi chưa đăng nhập: token Bearer lưu cookie do frontend đặt, chặn trang bằng `proxy.ts` (quyết định đã chốt, xem mục "Quyết định").
+- [x] Cập nhật `lib/api-client.ts` theo quy ước API chung của backend (`docs/api/conventions.md` ở repo backend): đọc lỗi `problem+json` (`code`, `detail`, `errors`), gắn header `Authorization`, xử lý `401`, kiểu `Page<T>`.
 - [x] CI bằng GitHub Actions: chạy `pnpm lint` và `pnpm build` khi mở pull request.
 - [ ] Bật bảo vệ nhánh `main`, tạo nhãn và milestone (xem [git-workflow.md](git-workflow.md)).
 - [x] Đưa `DESIGN.md` và prototype vào `docs/design/` của repo này để người và AI cùng tham chiếu.
 - [x] Kết nối thử frontend với backend (đã thử ngày 2026-11-27): từ `localhost:3000`, `GET /api/health` qua `apiFetch` trả `UP`; `GET /api/users/me` kèm `Authorization` qua được preflight (nhận `401`, không lỗi CORS); backend tắt thì hiện thông báo không kết nối được.
 
-### Trạng thái backend (cập nhật 2026-11-27)
+### Trạng thái backend (cập nhật 2026-12-01)
 
 | Thứ | Trạng thái |
 | --- | --- |
 | Định dạng lỗi chung `problem+json` (#6) | Đã merge |
 | CORS và `GET /api/health` (#1) | Đã merge |
 | `POST /api/auth/register` (#8) | Đã merge |
-| Đăng nhập, `GET /api/users/me` (#9) | Chưa làm; chưa có token để gọi API cần đăng nhập |
+| Đăng nhập, `GET /api/users/me` (#9) | Đã merge |
 
-Giao diện đăng ký làm với API thật được; giao diện đăng nhập tạm dùng dữ liệu giả trong `api.ts` (đánh dấu `TODO(#9)`) tới khi backend xong.
+Giao diện đăng ký và đăng nhập gọi API thật trong `api.ts`. Luồng đăng nhập mới thử với API giả, chưa thử với backend thật.
 
 ### Giai đoạn 1 — Tài khoản và nhóm (F1)
 
