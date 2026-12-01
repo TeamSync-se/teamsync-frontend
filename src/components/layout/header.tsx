@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/features/auth/hooks";
+import { errorMessage } from "@/lib/form-errors";
 import { clearSession } from "@/lib/session";
 import { BellIcon, MenuIcon } from "./nav-items";
 
@@ -17,7 +18,13 @@ type HeaderProps = {
 };
 
 export function Header({ onMenuClick }: HeaderProps) {
-  const { data: user } = useCurrentUser();
+  const {
+    data: user,
+    error,
+    isPending,
+    isFetching,
+    refetch,
+  } = useCurrentUser();
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -50,9 +57,37 @@ export function Header({ onMenuClick }: HeaderProps) {
         {user && (
           <span className="hidden text-label-md sm:inline">{user.fullName}</span>
         )}
+        {isPending && (
+          <span role="status" className="text-label-sm text-secondary-text">
+            Đang tải...
+          </span>
+        )}
+        {!user && error && (
+          <>
+            <span
+              role="alert"
+              title={errorMessage(error)}
+              className="text-label-sm text-on-error-container"
+            >
+              <span className="sm:hidden">Lỗi tải hồ sơ</span>
+              <span className="hidden sm:inline">
+                Không tải được thông tin người dùng
+              </span>
+              <span className="sr-only">: {errorMessage(error)}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="rounded-md px-2 py-1 text-label-sm text-primary-container hover:bg-background disabled:opacity-50"
+            >
+              {isFetching ? "Đang thử..." : "Thử lại"}
+            </button>
+          </>
+        )}
         <div
           aria-hidden="true"
-          className="flex size-8 items-center justify-center rounded-full bg-primary-subtle text-label-sm text-primary-container"
+          className={`flex size-8 items-center justify-center rounded-full bg-primary-subtle text-label-sm text-primary-container ${isPending ? "animate-pulse" : ""}`}
         >
           {user ? initials(user.fullName) : ""}
         </div>
