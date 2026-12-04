@@ -18,6 +18,15 @@ export type MeetingUserSummary = {
   fullName: string;
 };
 
+export type MeetingMemberRole = "LEADER" | "MEMBER";
+
+export type MeetingMemberOption = {
+  id: number;
+  fullName: string;
+  role: MeetingMemberRole;
+  isCurrentUser: boolean;
+};
+
 export type MeetingTimeSlot = {
   id: number;
   startTime: string;
