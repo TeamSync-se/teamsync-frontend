@@ -2,6 +2,13 @@ import {
   isValidExternalMeetingUrl,
   toUtcIsoSeconds,
 } from "@/features/meetings/format";
+import {
+  applyMockMeetingVotes,
+  getMockMeetingDetail,
+  getMockMeetingVotes,
+  getMockVoteOverview,
+  registerCreatedMeetingDetail,
+} from "@/features/meetings/mock-meeting-details";
 import { ApiError } from "@/lib/api-client";
 import type { Page } from "@/lib/api-types";
 import type {
@@ -11,6 +18,9 @@ import type {
   MeetingFilterStatus,
   MeetingMemberOption,
   MeetingSummary,
+  MeetingVotesSummary,
+  SubmitVotesInput,
+  SubmitVotesResult,
 } from "@/features/meetings/types";
 
 type MockMeetingEntry = {
@@ -286,9 +296,14 @@ export async function getGroupMeetings(
     .sort((a, b) => compareEntries(a, b, nowMs));
 
   const start = page * size;
-  const items = filtered
-    .slice(start, start + size)
-    .map((entry) => ({ ...entry.summary, groupId }));
+  const items = filtered.slice(start, start + size).map((entry) => {
+    const overview = getMockVoteOverview(groupId, entry.summary.id);
+    return {
+      ...entry.summary,
+      groupId,
+      ...(overview ?? {}),
+    };
+  });
 
   return {
     items,
@@ -543,5 +558,123 @@ export async function createMeeting(
     },
   ]);
 
+  registerCreatedMeetingDetail(detail);
+
   return detail;
+}
+
+/** Lấy chi tiết một cuộc họp thuộc nhóm. */
+export async function getMeetingDetail(
+  groupId: number,
+  meetingId: number,
+  options: { signal?: AbortSignal } = {},
+): Promise<MeetingDetail> {
+  // TODO(#23): nối API thật GET /api/groups/{groupId}/meetings/{meetingId} (TeamSync-se/teamwork-backend#31) qua apiFetch
+  await waitWithSignal(200, options.signal);
+
+  if (groupId === 999 || meetingId === 999) {
+    throw new ApiError(
+      404,
+      "Không tìm thấy cuộc họp hoặc bạn không thuộc nhóm này.",
+      "NOT_FOUND",
+    );
+  }
+
+  if (groupId === 500 || meetingId === 500) {
+    throw new ApiError(
+      500,
+      "Không tải được chi tiết cuộc họp. Vui lòng thử lại sau.",
+      "INTERNAL_ERROR",
+    );
+  }
+
+  const detail = getMockMeetingDetail(groupId, meetingId);
+  if (!detail) {
+    throw new ApiError(
+      404,
+      "Không tìm thấy cuộc họp hoặc bạn không thuộc nhóm này.",
+      "NOT_FOUND",
+    );
+  }
+
+  return detail;
+}
+
+/** Lấy tổng hợp bình chọn và các khung giờ người dùng hiện tại đã chọn. */
+export async function getMeetingVotes(
+  groupId: number,
+  meetingId: number,
+  options: { signal?: AbortSignal } = {},
+): Promise<MeetingVotesSummary> {
+  // TODO(#23): nối API thật GET /api/groups/{groupId}/meetings/{meetingId}/votes (TeamSync-se/teamwork-backend#29) qua apiFetch
+  await waitWithSignal(200, options.signal);
+
+  if (groupId === 999 || meetingId === 999) {
+    throw new ApiError(
+      404,
+      "Không tìm thấy cuộc họp hoặc bạn không thuộc nhóm này.",
+      "NOT_FOUND",
+    );
+  }
+
+  if (groupId === 500 || meetingId === 500) {
+    throw new ApiError(
+      500,
+      "Không tải được dữ liệu bình chọn cuộc họp. Vui lòng thử lại sau.",
+      "INTERNAL_ERROR",
+    );
+  }
+
+  const votes = getMockMeetingVotes(groupId, meetingId);
+  if (!votes) {
+    throw new ApiError(
+      404,
+      "Không tìm thấy cuộc họp hoặc bạn không thuộc nhóm này.",
+      "NOT_FOUND",
+    );
+  }
+
+  return votes;
+}
+
+/** Gửi, cập nhật hoặc hủy toàn bộ bình chọn khung giờ họp của người dùng hiện tại. */
+export async function submitMeetingVotes(
+  groupId: number,
+  meetingId: number,
+  input: SubmitVotesInput,
+): Promise<SubmitVotesResult> {
+  // TODO(#23): nối API thật POST /api/groups/{groupId}/meetings/{meetingId}/votes (TeamSync-se/teamwork-backend#28) qua apiFetch
+  await waitWithSignal(250);
+
+  if (groupId === 999 || meetingId === 999) {
+    throw new ApiError(
+      404,
+      "Không tìm thấy cuộc họp hoặc bạn không thuộc nhóm này.",
+      "NOT_FOUND",
+    );
+  }
+
+  if (groupId === 500 || meetingId === 500) {
+    throw new ApiError(
+      500,
+      "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
+      "INTERNAL_ERROR",
+    );
+  }
+
+  if (
+    !Array.isArray(input.selectedSlotIds) ||
+    input.selectedSlotIds.some(
+      (id) => typeof id !== "number" || !Number.isInteger(id) || id <= 0,
+    )
+  ) {
+    throw new ApiError(400, "Dữ liệu bình chọn không hợp lệ.", "VALIDATION_ERROR", [
+      {
+        field: "selectedSlotIds",
+        message: "Danh sách khung giờ bình chọn không hợp lệ.",
+      },
+    ]);
+  }
+
+  return applyMockMeetingVotes(groupId, meetingId, input.selectedSlotIds);
 }
