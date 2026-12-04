@@ -21,9 +21,38 @@ const timeFormatter = new Intl.DateTimeFormat("vi-VN", {
   hourCycle: "h23",
 });
 
+const weekdayFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: VIETNAM_TIMEZONE,
+  weekday: "short",
+});
+
+const hourFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: VIETNAM_TIMEZONE,
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+const WEEKDAY_LABELS: Record<string, string> = {
+  Sun: "Chủ Nhật",
+  Mon: "Thứ Hai",
+  Tue: "Thứ Ba",
+  Wed: "Thứ Tư",
+  Thu: "Thứ Năm",
+  Fri: "Thứ Sáu",
+  Sat: "Thứ Bảy",
+};
+
 export type ConfirmedScheduleDisplay = {
   dateText: string;
   timeText: string;
+};
+
+export type ProposedSlotDisplay = {
+  weekdayLabel: string;
+  dateText: string;
+  periodLabel: "Buổi sáng" | "Buổi chiều" | "Buổi tối";
+  timeRangeText: string;
+  durationMinutes: number;
 };
 
 export type SafeExternalLink = {
@@ -31,11 +60,51 @@ export type SafeExternalLink = {
   label: string;
 };
 
+function parsePositiveIntegerId(raw: string): number | null {
+  if (!/^[1-9]\d*$/.test(raw)) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
 /** Kiểm tra chuỗi `groupId` trên URL có phải số nguyên dương hợp lệ hay không. */
 export function parseGroupId(rawGroupId: string): number | null {
-  if (!/^[1-9]\d*$/.test(rawGroupId)) return null;
-  const parsed = Number(rawGroupId);
-  return Number.isSafeInteger(parsed) ? parsed : null;
+  return parsePositiveIntegerId(rawGroupId);
+}
+
+/** Kiểm tra chuỗi `meetingId` trên URL có phải số nguyên dương hợp lệ hay không. */
+export function parseMeetingId(rawMeetingId: string): number | null {
+  return parsePositiveIntegerId(rawMeetingId);
+}
+
+/** Đổi khung giờ đề xuất UTC sang thông tin hiển thị theo giờ Việt Nam (`Asia/Ho_Chi_Minh`). */
+export function formatProposedSlot(
+  startTimeIso: string,
+  endTimeIso: string,
+): ProposedSlotDisplay | null {
+  const startMs = Date.parse(startTimeIso);
+  const endMs = Date.parse(endTimeIso);
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) {
+    return null;
+  }
+
+  const startDate = new Date(startMs);
+  const endDate = new Date(endMs);
+  const startDay = dateFormatter.format(startDate);
+  const endDay = dateFormatter.format(endDate);
+  const startHour = Number(hourFormatter.format(startDate));
+  const periodLabel =
+    startHour < 12 ? "Buổi sáng" : startHour < 18 ? "Buổi chiều" : "Buổi tối";
+  const weekdayKey = weekdayFormatter.format(startDate);
+  const baseRange = `${timeFormatter.format(startDate)} — ${timeFormatter.format(endDate)}`;
+
+  return {
+    weekdayLabel: WEEKDAY_LABELS[weekdayKey] ?? weekdayKey,
+    dateText: startDay,
+    periodLabel,
+    timeRangeText:
+      startDay === endDay ? baseRange : `${baseRange} (${endDay})`,
+    durationMinutes: Math.max(1, Math.round((endMs - startMs) / 60_000)),
+  };
 }
 
 /** Đổi cặp thời điểm UTC (`Z`) sang ngày và khung giờ Việt Nam (`Asia/Ho_Chi_Minh`). */
