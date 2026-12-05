@@ -55,3 +55,10 @@ export type NormalizedTaskListQuery = {
   page: number;
   size: number;
 };
+
+export type CreateTaskRequest = {
+  title: string;
+  description?: string;
+  assigneeId: number;
+  dueDate: string;
+};

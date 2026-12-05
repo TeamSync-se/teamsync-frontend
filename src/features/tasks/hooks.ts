@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getGroupTasks,
@@ -9,12 +9,10 @@ import {
 } from "@/features/tasks/api";
 import { DEFAULT_TASK_PAGE_SIZE } from "@/features/tasks/constants";
 import { normalizeTaskListQuery } from "@/features/tasks/format";
-import type { Page } from "@/lib/api-types";
 import type {
   NormalizedTaskListQuery,
   TaskListQuery,
   TaskStatus,
-  TaskSummary,
 } from "@/features/tasks/types";
 
 export const taskKeys = {
@@ -50,16 +48,12 @@ export function useGroupTasks(
 /** Đọc hoặc tải bù trang đầu không lọc của nhóm để phân biệt nhóm vốn trống với lọc không khớp. */
 export function useGroupUnfilteredTasks(
   groupId: number | null,
-  shouldFetchIfMissing: boolean,
+  enabled: boolean,
 ) {
   const baseQuery = normalizeTaskListQuery({
     page: 0,
     size: DEFAULT_TASK_PAGE_SIZE,
   });
-  const queryClient = useQueryClient();
-  const cached = queryClient.getQueryData<Page<TaskSummary>>(
-    taskKeys.list(groupId, baseQuery),
-  );
 
   return useQuery({
     queryKey: taskKeys.list(groupId, baseQuery),
@@ -69,7 +63,7 @@ export function useGroupUnfilteredTasks(
       }
       return getGroupTasks(groupId, baseQuery, { signal });
     },
-    enabled: groupId !== null && shouldFetchIfMissing && cached === undefined,
+    enabled: groupId !== null && enabled,
   });
 }
 

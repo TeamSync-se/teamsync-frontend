@@ -1,5 +1,6 @@
 "use client";
 
+import { CreateTaskAction } from "@/features/tasks/components/create-task-action";
 import { TaskCardList } from "@/features/tasks/components/task-card-list";
 import { TaskFiltersBar } from "@/features/tasks/components/task-filters-bar";
 import { TaskPagination } from "@/features/tasks/components/task-pagination";
@@ -57,8 +58,8 @@ function TasksListContent({ groupId }: { groupId: number }) {
     : null;
   const hideFiltersForFatalError = tasksQuery.isError && !filters.hasActiveFilters;
   const isWaitingUnfilteredCheck =
-    shouldVerifyEmptyGroup && unfilteredQuery.data === undefined && unfilteredQuery.isFetching;
-  const isGroupEmpty = !filters.hasActiveFilters || unfilteredQuery.data?.totalItems === 0;
+    shouldVerifyEmptyGroup && !unfilteredQuery.data?.totalItems && unfilteredQuery.isFetching;
+  const isGroupEmpty = !filters.hasActiveFilters || (unfilteredQuery.isSuccess && unfilteredQuery.data.totalItems === 0);
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
@@ -69,6 +70,7 @@ function TasksListContent({ groupId }: { groupId: number }) {
             Quản lý và theo dõi danh sách công việc trong nhóm.
           </p>
         </div>
+        <CreateTaskAction groupId={groupId} />
         {!hideFiltersForFatalError && !tasksQuery.isError && (
           <div className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-surface px-3 text-label-md text-secondary-text">
             <span>Tổng số:</span>
