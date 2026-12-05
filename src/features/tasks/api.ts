@@ -1,8 +1,9 @@
 import { ApiError } from "@/lib/api-client";
 import type { Page } from "@/lib/api-types";
 import { normalizeTaskListQuery } from "@/features/tasks/format";
-import { MOCK_GROUP_TASK_STORES } from "@/features/tasks/mock-data";
+import { MOCK_GROUP_TASK_STORES, mockCurrentTaskUser } from "@/features/tasks/mock-data";
 import type {
+  CreateTaskRequest,
   TaskDetail,
   TaskListQuery,
   TaskMemberOption,
@@ -195,4 +196,42 @@ export async function getTaskAssigneeOptions(
   }
 
   return store.members.map((member) => ({ ...member }));
+}
+
+export function getTaskGroupContext(groupId: number) {
+  const group = MOCK_GROUP_TASK_STORES.get(groupId);
+  return group && { name: group.name, myRole: group.myRole };
+}
+
+// Các ID mẫu hiện có tới 402; 500 dành cho ca lỗi của màn chi tiết.
+let nextMockTaskId = 501;
+
+export async function createTask(groupId: number, body: CreateTaskRequest): Promise<TaskDetail> {
+  // TODO(#17): nối API thật POST /api/groups/{groupId}/tasks qua apiFetch khi có phiên và ID thật.
+  await waitWithSignal(180);
+  const group = getMockStoreOrThrow(groupId);
+  if (group.myRole !== "LEADER") {
+    throw new ApiError(403, "Bạn không còn quyền tạo nhiệm vụ.", "FORBIDDEN");
+  }
+  const assignee = group.members.find((member) => member.id === body.assigneeId);
+  if (!assignee) {
+    throw new ApiError(400, "Người phụ trách không hợp lệ.", "VALIDATION_ERROR", [
+      { field: "assigneeId", message: "Người được chọn không còn trong nhóm." },
+    ]);
+  }
+  const now = new Date().toISOString();
+  const task: TaskDetail = {
+    id: nextMockTaskId++,
+    groupId,
+    title: body.title,
+    description: body.description ?? null,
+    status: "TODO",
+    dueDate: body.dueDate,
+    assignee,
+    creator: mockCurrentTaskUser,
+    createdAt: now,
+    updatedAt: now,
+  };
+  group.tasks.push(task);
+  return task;
 }
