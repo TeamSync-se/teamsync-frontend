@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { ApiError } from "@/lib/api-client";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import {
@@ -60,6 +62,9 @@ function TaskDetailContent({
   const tasksPath = `/groups/${groupId}/tasks`;
   const detailQuery = useTaskDetail(groupId, taskId);
   const detail = detailQuery.data;
+  const error = detailQuery.error;
+  const recoverable = !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
+  const showRefreshError = detailQuery.isRefetchError && recoverable;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
@@ -73,9 +78,17 @@ function TaskDetailContent({
         </Link>
       </div>
 
+      {showRefreshError && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-body-md">
+          <span>Chưa tải lại được chi tiết. Trang đang hiển thị dữ liệu đã tải trước đó.</span>
+          <Button variant="secondary" disabled={detailQuery.isFetching} onClick={() => void detailQuery.refetch()}>
+            Thử lại
+          </Button>
+        </div>
+      )}
       {detailQuery.isPending ? (
         <TaskDetailSkeleton />
-      ) : detailQuery.isError || !detail ? (
+      ) : !detail || (detailQuery.isError && !showRefreshError) ? (
         <TasksErrorState
           kind="api"
           groupId={groupId}

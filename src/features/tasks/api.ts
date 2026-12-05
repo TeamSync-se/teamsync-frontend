@@ -235,3 +235,30 @@ export async function createTask(groupId: number, body: CreateTaskRequest): Prom
   group.tasks.push(task);
   return task;
 }
+
+export async function reassignTask(
+  groupId: number,
+  taskId: number,
+  body: { assigneeId: number },
+): Promise<TaskDetail> {
+  // TODO(#18): nối API thật PATCH /api/groups/{groupId}/tasks/{taskId}/assignee qua apiFetch.
+  await waitWithSignal(180);
+  const group = getMockStoreOrThrow(groupId);
+  const index = group.tasks.findIndex((item) => item.id === taskId);
+  const task = group.tasks[index];
+  if (!task) throw new ApiError(404, "Không tìm thấy nhiệm vụ trong nhóm.", "NOT_FOUND");
+  if (group.myRole !== "LEADER") {
+    throw new ApiError(403, "Bạn không còn quyền phân công nhiệm vụ.", "FORBIDDEN");
+  }
+  const assignee = group.members.find((member) => member.id === body.assigneeId);
+  if (!assignee) {
+    throw new ApiError(400, "Người phụ trách không hợp lệ.", "VALIDATION_ERROR", [
+      { field: "assigneeId", message: "Người được chọn không còn trong nhóm." },
+    ]);
+  }
+  if (assignee.id === task.assignee.id) return task;
+  const updatedAt = new Date(Math.max(Date.now(), Date.parse(task.updatedAt) + 1)).toISOString();
+  const updated = { ...task, assignee: { ...assignee }, updatedAt };
+  group.tasks[index] = updated;
+  return updated;
+}
