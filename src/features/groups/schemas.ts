@@ -1,0 +1,11 @@
+import { z } from "zod";
+
+/* Quy tắc khớp `docs/api/groups.md`; backend vẫn kiểm tra lại. */
+export const createGroupSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Tên nhóm không được để trống")
+    .max(100, "Tên nhóm tối đa 100 ký tự"),
+  description: z.string().trim().max(500, "Mô tả nhóm tối đa 500 ký tự"),
+});

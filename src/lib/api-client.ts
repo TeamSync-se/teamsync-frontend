@@ -1,4 +1,5 @@
 import { getApiUrl } from "@/lib/env";
+import { clearSession, getAccessToken } from "@/lib/session";
 
 /** Lỗi của một trường trong form, backend trả trong `errors` khi `code` là `VALIDATION_ERROR`. */
 export type FieldError = {
@@ -38,6 +39,8 @@ type ApiRequestOptions = {
   /** Thêm vào query string; giá trị `undefined` bị bỏ qua. */
   query?: Record<string, string | number | boolean | undefined>;
   signal?: AbortSignal;
+  /** Đặt `false` cho đăng ký, đăng nhập: không gắn token. */
+  auth?: boolean;
 };
 
 const STATUS_MESSAGES: Record<number, string> = {
@@ -114,14 +117,23 @@ function buildUrl(path: string, query: ApiRequestOptions["query"]): string {
   return url.toString();
 }
 
+/** Phiên đã hết: xoá cookie, về trang Đăng nhập và nhớ trang đang xem. */
+function redirectToLogin(): void {
+  if (typeof window === "undefined") return;
+  clearSession();
+  const current = `${window.location.pathname}${window.location.search}`;
+  window.location.assign(`/login?next=${encodeURIComponent(current)}`);
+}
+
 /**
  * Hàm duy nhất gọi backend. Mọi `api.ts` của tính năng đi qua đây.
  * Ném `ApiError` với thông báo tiếng Việt khi thất bại.
  */
 export async function apiFetch<T>(
   path: string,
-  { method = "GET", body, query, signal }: ApiRequestOptions = {},
+  { method = "GET", body, query, signal, auth = true }: ApiRequestOptions = {},
 ): Promise<T> {
+  const token = auth ? getAccessToken() : null;
   let response: Response;
   try {
     response = await fetch(buildUrl(path, query), {
@@ -130,6 +142,7 @@ export async function apiFetch<T>(
       headers: {
         Accept: "application/json",
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -139,6 +152,8 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) {
+    // `auth: false` giữ nguyên lỗi để form đăng nhập tự hiện (sai mật khẩu cũng là 401).
+    if (auth && response.status === 401) redirectToLogin();
     throw await toApiError(response);
   }
 
