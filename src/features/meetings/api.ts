@@ -1,8 +1,13 @@
-import { ApiError } from "@/lib/api-client";
+import { ApiError, apiFetch } from "@/lib/api-client";
 import type { Page } from "@/lib/api-types";
 import type {
+  CreateMeetingInput,
+  CurrentUserSummary,
   GetGroupMeetingsParams,
+  GroupMemberApiItem,
+  MeetingDetail,
   MeetingFilterStatus,
+  MeetingMemberOption,
   MeetingSummary,
 } from "@/features/meetings/types";
 
@@ -251,4 +256,37 @@ export async function getGroupMeetings(
     totalItems: filtered.length,
     totalPages: Math.ceil(filtered.length / size),
   };
+}
+
+/** Lấy danh sách thành viên hiện tại của nhóm để chọn người tham gia cuộc họp. */
+export async function getMeetingMemberOptions(
+  groupId: number,
+  options: { signal?: AbortSignal } = {},
+): Promise<MeetingMemberOption[]> {
+  const [members, currentUser] = await Promise.all([
+    apiFetch<GroupMemberApiItem[]>(`/api/groups/${groupId}/members`, {
+      signal: options.signal,
+    }),
+    apiFetch<CurrentUserSummary>("/api/users/me", {
+      signal: options.signal,
+    }),
+  ]);
+
+  return members.map((member) => ({
+    id: member.userId,
+    fullName: member.fullName,
+    role: member.role,
+    isCurrentUser: member.userId === currentUser.id,
+  }));
+}
+
+/** Tạo cuộc họp mới và các khung giờ đề xuất trong nhóm. */
+export function createMeeting(
+  groupId: number,
+  input: CreateMeetingInput,
+): Promise<MeetingDetail> {
+  return apiFetch<MeetingDetail>(`/api/groups/${groupId}/meetings`, {
+    method: "POST",
+    body: input,
+  });
 }

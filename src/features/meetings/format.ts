@@ -1,5 +1,12 @@
 const VIETNAM_TIMEZONE = "Asia/Ho_Chi_Minh";
 
+const vietnamCalendarFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: VIETNAM_TIMEZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
   timeZone: VIETNAM_TIMEZONE,
   day: "2-digit",
@@ -78,4 +85,78 @@ export function parseSafeExternalLink(
   } catch {
     return null;
   }
+}
+
+/** Kiểm tra URL liên kết họp trực tuyến (`http://` hoặc `https://`, có host, không khoảng trắng, tối đa 500 ký tự). */
+export function isValidExternalMeetingUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (
+    trimmed === "" ||
+    trimmed.length > 500 ||
+    /\s/.test(trimmed) ||
+    !/^https?:\/\//i.test(trimmed)
+  ) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return false;
+    }
+    return Boolean(parsed.hostname) && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
+/** Ghép ngày (`YYYY-MM-DD`) và giờ (`HH:mm`) theo múi giờ Việt Nam (`+07:00`) thành ISO 8601. */
+export function buildVietnamIsoDateTime(
+  date: string,
+  time: string,
+): string | null {
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
+  const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time.trim());
+  if (!dateMatch || !timeMatch) return null;
+
+  const year = Number(dateMatch[1]);
+  const month = Number(dateMatch[2]);
+  const day = Number(dateMatch[3]);
+  const calendarCheck = new Date(Date.UTC(year, month - 1, day));
+  if (
+    calendarCheck.getUTCFullYear() !== year ||
+    calendarCheck.getUTCMonth() !== month - 1 ||
+    calendarCheck.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  const iso = `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}T${timeMatch[1]}:${timeMatch[2]}:00+07:00`;
+  return Number.isNaN(Date.parse(iso)) ? null : iso;
+}
+
+/** Chuẩn hóa chuỗi thời điểm ISO 8601 về dạng UTC có hậu tố `Z` (tới giây). */
+export function toUtcIsoSeconds(isoWithOffset: string): string {
+  return new Date(isoWithOffset).toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+/** Trả về ngày `YYYY-MM-DD` theo giờ Việt Nam (`Asia/Ho_Chi_Minh`) cộng thêm `daysAhead` ngày. */
+export function getVietnamDateOffset(daysAhead = 0): string {
+  const todayParts = vietnamCalendarFormatter.format(new Date()).split("-");
+  const year = Number(todayParts[0]);
+  const month = Number(todayParts[1]);
+  const day = Number(todayParts[2]);
+  const shifted = new Date(Date.UTC(year, month - 1, day + daysAhead));
+  const y = String(shifted.getUTCFullYear()).padStart(4, "0");
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(shifted.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/** Lấy tối đa 2 chữ cái viết tắt từ họ tên để hiển thị avatar ký tự. */
+export function getUserInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
 }
