@@ -24,6 +24,7 @@ export function CreateMeetingForm({ groupId }: CreateMeetingFormProps) {
     membersQuery,
     members,
     selectedOtherIds,
+    isMembersReady,
     apiErrors,
     successMessage,
     isSubmitting,
@@ -92,6 +93,7 @@ export function CreateMeetingForm({ groupId }: CreateMeetingFormProps) {
         successMessage={successMessage}
         isSubmitting={isSubmitting}
         isPendingSubmit={isPendingSubmit}
+        submitDisabled={!isMembersReady}
       />
     </form>
   );

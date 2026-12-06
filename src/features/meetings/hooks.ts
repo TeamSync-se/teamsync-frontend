@@ -142,6 +142,7 @@ export function useCreateMeetingForm(groupId: number) {
   });
 
   const members = membersQuery.data ?? [];
+  const isMembersReady = membersQuery.isSuccess;
   const otherMemberIds = members
     .filter((m) => !m.isCurrentUser)
     .map((m) => m.id);
@@ -171,6 +172,15 @@ export function useCreateMeetingForm(groupId: number) {
   };
 
   const onSubmit = form.handleSubmit(async (values) => {
+    if (!isMembersReady) {
+      setApiErrors({
+        ...EMPTY_API_ERRORS,
+        participantsError:
+          "Chưa tải được danh sách thành viên nhóm. Vui lòng thử lại trước khi tạo cuộc họp.",
+      });
+      return;
+    }
+
     setApiErrors(EMPTY_API_ERRORS);
     try {
       const created = await createMutation.mutateAsync(
@@ -195,6 +205,7 @@ export function useCreateMeetingForm(groupId: number) {
     membersQuery,
     members,
     selectedOtherIds,
+    isMembersReady,
     apiErrors,
     successMessage,
     isSubmitting,

@@ -20,6 +20,19 @@ export type MeetingUserSummary = {
 
 export type MeetingMemberRole = "LEADER" | "MEMBER";
 
+export type GroupMemberApiItem = {
+  userId: number;
+  fullName: string;
+  email: string;
+  role: MeetingMemberRole;
+  joinedAt: string;
+};
+
+export type CurrentUserSummary = {
+  id: number;
+  fullName: string;
+};
+
 export type MeetingMemberOption = {
   id: number;
   fullName: string;

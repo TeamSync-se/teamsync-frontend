@@ -10,6 +10,7 @@ type CreateMeetingActionsProps = {
   successMessage: string | null;
   isSubmitting: boolean;
   isPendingSubmit: boolean;
+  submitDisabled?: boolean;
 };
 
 /** Hộp thông báo trạng thái, ghi chú Milestone 1 và cặp nút Hủy / Tạo cuộc họp. */
@@ -19,6 +20,7 @@ export function CreateMeetingActions({
   successMessage,
   isSubmitting,
   isPendingSubmit,
+  submitDisabled = false,
 }: CreateMeetingActionsProps) {
   return (
     <div className="flex flex-col gap-4">
@@ -62,7 +64,7 @@ export function CreateMeetingActions({
         </Link>
         <Button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || submitDisabled}
           className="w-full px-6 sm:w-auto"
         >
           <Vote className="size-4" aria-hidden="true" />
