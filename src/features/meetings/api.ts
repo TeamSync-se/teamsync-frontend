@@ -1,19 +1,17 @@
 import {
-  isValidExternalMeetingUrl,
-  toUtcIsoSeconds,
-} from "@/features/meetings/format";
-import {
   applyMockMeetingVotes,
   getMockMeetingDetail,
   getMockMeetingVotes,
   getMockVoteOverview,
   registerCreatedMeetingDetail,
 } from "@/features/meetings/mock-meeting-details";
-import { ApiError } from "@/lib/api-client";
+import { ApiError, apiFetch } from "@/lib/api-client";
 import type { Page } from "@/lib/api-types";
 import type {
   CreateMeetingInput,
+  CurrentUserSummary,
   GetGroupMeetingsParams,
+  GroupMemberApiItem,
   MeetingDetail,
   MeetingFilterStatus,
   MeetingMemberOption,
@@ -27,43 +25,6 @@ type MockMeetingEntry = {
   summary: Omit<MeetingSummary, "groupId">;
   earliestSlotStartTime?: string;
 };
-
-const MOCK_MEMBERS: MeetingMemberOption[] = [
-  {
-    id: 1,
-    fullName: "Nguyễn Minh Tuấn",
-    role: "LEADER",
-    isCurrentUser: true,
-  },
-  {
-    id: 2,
-    fullName: "Lê Hoàng An",
-    role: "MEMBER",
-    isCurrentUser: false,
-  },
-  {
-    id: 3,
-    fullName: "Trần Thái Bình",
-    role: "MEMBER",
-    isCurrentUser: false,
-  },
-  {
-    id: 4,
-    fullName: "Phạm Quỳnh Chi",
-    role: "MEMBER",
-    isCurrentUser: false,
-  },
-  {
-    id: 5,
-    fullName: "Hoàng Tiến Dũng",
-    role: "MEMBER",
-    isCurrentUser: false,
-  },
-];
-
-const createdMeetingsByGroup = new Map<number, MockMeetingEntry[]>();
-let nextMockMeetingId = 100;
-let nextMockSlotId = 1000;
 
 const MOCK_MEETINGS: MockMeetingEntry[] = [
   {
@@ -289,11 +250,9 @@ export async function getGroupMeetings(
   }
 
   const nowMs = Date.now();
-  const groupCreatedEntries = createdMeetingsByGroup.get(groupId) ?? [];
-  const allGroupMeetings = [...MOCK_MEETINGS, ...groupCreatedEntries];
-  const filtered = allGroupMeetings
-    .filter((entry) => matchesFilter(entry, params.status, nowMs))
-    .sort((a, b) => compareEntries(a, b, nowMs));
+  const filtered = MOCK_MEETINGS.filter((entry) =>
+    matchesFilter(entry, params.status, nowMs),
+  ).sort((a, b) => compareEntries(a, b, nowMs));
 
   const start = page * size;
   const items = filtered.slice(start, start + size).map((entry) => {
@@ -319,35 +278,21 @@ export async function getMeetingMemberOptions(
   groupId: number,
   options: { signal?: AbortSignal } = {},
 ): Promise<MeetingMemberOption[]> {
-  // TODO(#22): nối API thật danh sách thành viên nhóm (TeamSync-se/teamwork-backend#14) qua apiFetch
-  await waitWithSignal(200, options.signal);
+  const [members, currentUser] = await Promise.all([
+    apiFetch<GroupMemberApiItem[]>(`/api/groups/${groupId}/members`, {
+      signal: options.signal,
+    }),
+    apiFetch<CurrentUserSummary>("/api/users/me", {
+      signal: options.signal,
+    }),
+  ]);
 
-  if (groupId === 999) {
-    throw new ApiError(
-      404,
-      "Không tìm thấy nhóm hoặc bạn không thuộc nhóm này.",
-      "NOT_FOUND",
-    );
-  }
-
-  if (groupId === 500 || groupId === 3) {
-    throw new ApiError(
-      500,
-      "Không tải được danh sách thành viên nhóm. Vui lòng thử lại.",
-      "INTERNAL_ERROR",
-    );
-  }
-
-  if (groupId === 2) {
-    return [MOCK_MEMBERS[0]];
-  }
-
-  return MOCK_MEMBERS.map((member) => ({ ...member }));
-}
-
-function getAllowedMockMembers(groupId: number): MeetingMemberOption[] {
-  if (groupId === 2) return [MOCK_MEMBERS[0]];
-  return MOCK_MEMBERS;
+  return members.map((member) => ({
+    id: member.userId,
+    fullName: member.fullName,
+    role: member.role,
+    isCurrentUser: member.userId === currentUser.id,
+  }));
 }
 
 /** Tạo cuộc họp mới và các khung giờ đề xuất trong nhóm. */
@@ -355,211 +300,14 @@ export async function createMeeting(
   groupId: number,
   input: CreateMeetingInput,
 ): Promise<MeetingDetail> {
-  // TODO(#22): nối API thật POST /api/groups/{groupId}/meetings (TeamSync-se/teamwork-backend#27) qua apiFetch
-  await waitWithSignal(300);
-
-  if (groupId === 999) {
-    throw new ApiError(
-      404,
-      "Không tìm thấy nhóm hoặc bạn không thuộc nhóm này.",
-      "NOT_FOUND",
-    );
-  }
-
-  if (groupId === 500) {
-    throw new ApiError(
-      500,
-      "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
-      "INTERNAL_ERROR",
-    );
-  }
-
-  const trimmedTitle = input.title.trim();
-  if (trimmedTitle === "" || trimmedTitle.length > 200) {
-    throw new ApiError(400, "Dữ liệu không hợp lệ", "VALIDATION_ERROR", [
-      {
-        field: "title",
-        message:
-          trimmedTitle === ""
-            ? "Tiêu đề cuộc họp không được để trống"
-            : "Tiêu đề cuộc họp tối đa 200 ký tự",
-      },
-    ]);
-  }
-
-  const normalizedDescription =
-    input.description && input.description.trim() !== ""
-      ? input.description.trim()
-      : null;
-  if (normalizedDescription !== null && normalizedDescription.length > 2000) {
-    throw new ApiError(400, "Dữ liệu không hợp lệ", "VALIDATION_ERROR", [
-      {
-        field: "description",
-        message: "Mô tả cuộc họp tối đa 2000 ký tự",
-      },
-    ]);
-  }
-
-  const normalizedExternalLink =
-    input.externalLink && input.externalLink.trim() !== ""
-      ? input.externalLink.trim()
-      : null;
-  if (
-    normalizedExternalLink !== null &&
-    !isValidExternalMeetingUrl(normalizedExternalLink)
-  ) {
-    throw new ApiError(400, "Dữ liệu không hợp lệ", "VALIDATION_ERROR", [
-      {
-        field: "externalLink",
-        message:
-          "Liên kết họp trực tuyến phải là URL bắt đầu bằng http:// hoặc https://",
-      },
-    ]);
-  }
-
-  const nowMs = Date.now();
-  const seenSlotPairs = new Set<string>();
-  const normalizedSlots = input.timeSlots.map((slot) => {
-    const startMs = Date.parse(slot.startTime);
-    const endMs = Date.parse(slot.endTime);
-    if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
-      throw new ApiError(
-        400,
-        "Chuỗi thời gian không đúng chuẩn ISO 8601.",
-        "BAD_REQUEST",
-      );
-    }
-    if (startMs >= endMs) {
-      throw new ApiError(
-        400,
-        "Thời gian kết thúc phải sau thời gian bắt đầu",
-        "INVALID_TIME_SLOT",
-      );
-    }
-    if (startMs <= nowMs) {
-      throw new ApiError(
-        400,
-        "Thời gian bắt đầu phải nằm trong tương lai",
-        "INVALID_TIME_SLOT",
-      );
-    }
-    const key = `${startMs}|${endMs}`;
-    if (seenSlotPairs.has(key)) {
-      throw new ApiError(
-        400,
-        "Các khung giờ đề xuất không được trùng nhau",
-        "INVALID_TIME_SLOT",
-      );
-    }
-    seenSlotPairs.add(key);
-    return {
-      startMs,
-      endMs,
-      startTime: toUtcIsoSeconds(slot.startTime),
-      endTime: toUtcIsoSeconds(slot.endTime),
-    };
-  });
-
-  if (normalizedSlots.length === 0 || normalizedSlots.length > 20) {
-    throw new ApiError(400, "Dữ liệu không hợp lệ", "VALIDATION_ERROR", [
-      {
-        field: "timeSlots",
-        message:
-          normalizedSlots.length === 0
-            ? "Phải đề xuất ít nhất 1 khung giờ họp"
-            : "Tối đa 20 khung giờ đề xuất",
-      },
-    ]);
-  }
-
-  const allowedMembers = getAllowedMockMembers(groupId);
-  const membersById = new Map(allowedMembers.map((m) => [m.id, m]));
-  const creatorMember =
-    allowedMembers.find((m) => m.isCurrentUser) ?? MOCK_MEMBERS[0];
-
-  const participantIds = new Set<number>([creatorMember.id]);
-  for (const id of input.invitedUserIds ?? []) {
-    if (!membersById.has(id)) {
-      throw new ApiError(
-        400,
-        "Có thành viên được mời không thuộc nhóm",
-        "INVALID_PARTICIPANT",
-      );
-    }
-    participantIds.add(id);
-  }
-
-  const sortedSlots = normalizedSlots
-    .map((slot) => ({
-      id: nextMockSlotId++,
-      startTime: slot.startTime,
-      endTime: slot.endTime,
-    }))
-    .sort((a, b) => {
-      const startDiff = Date.parse(a.startTime) - Date.parse(b.startTime);
-      if (startDiff !== 0) return startDiff;
-      const endDiff = Date.parse(a.endTime) - Date.parse(b.endTime);
-      return endDiff !== 0 ? endDiff : a.id - b.id;
-    });
-
-  const participants = Array.from(participantIds)
-    .map((id) => {
-      const member = membersById.get(id) ?? creatorMember;
-      return { id: member.id, fullName: member.fullName };
-    })
-    .sort((a, b) => {
-      const nameDiff = a.fullName.localeCompare(b.fullName, "vi");
-      return nameDiff !== 0 ? nameDiff : a.id - b.id;
-    });
-
-  const meetingId = nextMockMeetingId++;
-  const createdAt = toUtcIsoSeconds(new Date(nowMs).toISOString());
-
-  const detail: MeetingDetail = {
-    id: meetingId,
-    groupId,
-    title: trimmedTitle,
-    description: normalizedDescription,
-    externalLink: normalizedExternalLink,
-    status: "VOTING",
-    confirmedSlotId: null,
-    confirmedStartTime: null,
-    confirmedEndTime: null,
-    creator: { id: creatorMember.id, fullName: creatorMember.fullName },
-    isInvited: true,
-    totalInvited: participants.length,
-    participants,
-    timeSlots: sortedSlots,
-    createdAt,
-    updatedAt: createdAt,
-  };
-
-  const existingCreated = createdMeetingsByGroup.get(groupId) ?? [];
-  createdMeetingsByGroup.set(groupId, [
-    ...existingCreated,
+  const detail = await apiFetch<MeetingDetail>(
+    `/api/groups/${groupId}/meetings`,
     {
-      summary: {
-        id: detail.id,
-        title: detail.title,
-        description: detail.description,
-        status: detail.status,
-        externalLink: detail.externalLink,
-        confirmedStartTime: null,
-        confirmedEndTime: null,
-        creator: detail.creator,
-        totalInvited: detail.totalInvited,
-        totalVoted: 0,
-        hasMyVote: false,
-        slotCount: detail.timeSlots.length,
-        isInvited: true,
-        createdAt: detail.createdAt,
-      },
-      earliestSlotStartTime: detail.timeSlots[0]?.startTime,
+      method: "POST",
+      body: input,
     },
-  ]);
-
+  );
   registerCreatedMeetingDetail(detail);
-
   return detail;
 }
 

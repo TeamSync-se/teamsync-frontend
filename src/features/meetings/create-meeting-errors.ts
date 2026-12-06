@@ -1,6 +1,7 @@
 import type { UseFormSetError } from "react-hook-form";
 import type { CreateMeetingFormValues } from "@/features/meetings/create-meeting-schema";
 import { ApiError } from "@/lib/api-client";
+import { clearSession } from "@/lib/session";
 
 export type CreateMeetingErrorState = {
   formError: string | null;
@@ -12,11 +13,6 @@ export type CreateMeetingErrorState = {
 const SLOT_SUBFIELD_PATTERN = /^timeSlots\[(\d+)\]\.(startTime|endTime)$/;
 const SLOT_ITEM_PATTERN = /^timeSlots\[(\d+)\]$/;
 const PARTICIPANT_FIELD_PATTERN = /^invitedUserIds(?:\[\d+\])?$/;
-
-function clearAuthCookie(): void {
-  if (typeof document === "undefined") return;
-  document.cookie = "teamsync_token=; Path=/; Max-Age=0; SameSite=Lax";
-}
 
 /** Ánh xạ lỗi từ API `POST /api/groups/{groupId}/meetings` vào đúng trường hoặc khối trên biểu mẫu. */
 export function resolveCreateMeetingApiError(
@@ -33,7 +29,7 @@ export function resolveCreateMeetingApiError(
   }
 
   if (error.status === 401 || error.code === "UNAUTHORIZED") {
-    clearAuthCookie();
+    clearSession();
     return {
       formError: error.message,
       participantsError: null,

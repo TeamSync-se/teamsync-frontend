@@ -96,7 +96,7 @@ export function MeetingParticipantsField({
                 {errorMessage ?? "Không tải được danh sách thành viên nhóm."}
               </p>
               <p className="text-label-sm text-secondary-text">
-                Bạn vẫn mặc định có mặt với vai trò người tổ chức, hoặc thử tải lại để mời thêm thành viên.
+                Cần tải được danh sách thành viên nhóm trước khi tạo cuộc họp. Vui lòng nhấn Thử lại.
               </p>
             </div>
           </div>

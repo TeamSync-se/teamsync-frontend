@@ -159,7 +159,12 @@ export function parseSafeExternalLink(
 /** Kiểm tra URL liên kết họp trực tuyến (`http://` hoặc `https://`, có host, không khoảng trắng, tối đa 500 ký tự). */
 export function isValidExternalMeetingUrl(rawUrl: string): boolean {
   const trimmed = rawUrl.trim();
-  if (trimmed === "" || trimmed.length > 500 || /\s/.test(trimmed)) {
+  if (
+    trimmed === "" ||
+    trimmed.length > 500 ||
+    /\s/.test(trimmed) ||
+    !/^https?:\/\//i.test(trimmed)
+  ) {
     return false;
   }
 
