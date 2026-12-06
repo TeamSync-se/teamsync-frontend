@@ -1,9 +1,9 @@
 import { getApiUrl } from "@/lib/env";
 import { clearSession, getAccessToken } from "@/lib/session";
 
-/** Lỗi của một trường trong form, backend trả trong `errors` khi `code` là `VALIDATION_ERROR`. */
+/** Lỗi validation của form (field: null) hoặc của một trường, backend trả trong `errors` khi `code` là `VALIDATION_ERROR`. */
 export type FieldError = {
-  field: string;
+  field: string | null;
   message: string;
 };
 
@@ -73,7 +73,7 @@ function parseFieldErrors(value: unknown): FieldError[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item): FieldError[] =>
     isRecord(item) &&
-    typeof item.field === "string" &&
+    (typeof item.field === "string" || item.field === null) &&
     typeof item.message === "string"
       ? [{ field: item.field, message: item.message }]
       : [],

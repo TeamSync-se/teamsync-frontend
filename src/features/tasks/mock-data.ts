@@ -328,6 +328,8 @@ const GROUP_4_DETAILS: TaskDetail[] = [
 ];
 
 export type MockGroupTaskStore = {
+  name: string;
+  myRole: "LEADER" | "MEMBER";
   members: TaskMemberOption[];
   tasks: TaskDetail[];
   memberLoadFails?: boolean;
@@ -336,15 +338,20 @@ export type MockGroupTaskStore = {
 
 export const MOCK_GROUP_TASK_STORES: ReadonlyMap<number, MockGroupTaskStore> =
   new Map<number, MockGroupTaskStore>([
-    [1, { members: GROUP_1_MEMBERS, tasks: toDetails(1, GROUP_1_RAW) }],
-    [2, { members: [TUAN, AN], tasks: [] }],
-    [3, { members: GROUP_1_MEMBERS, tasks: GROUP_3_DETAILS, memberLoadFails: true }],
+    [1, { name: "Đồ án Công nghệ phần mềm", myRole: "LEADER", members: GROUP_1_MEMBERS, tasks: toDetails(1, GROUP_1_RAW) }],
+    [2, { name: "Nhóm học tập", myRole: "MEMBER", members: [TUAN, AN], tasks: [] }],
+    [3, { name: "Nhóm thiết kế", myRole: "LEADER", members: GROUP_1_MEMBERS, tasks: GROUP_3_DETAILS, memberLoadFails: true }],
     [
       4,
       {
+        name: "Nhóm kiểm thử",
+        myRole: "LEADER",
         members: [TUAN, AN],
         tasks: GROUP_4_DETAILS,
         failOnFilteredTasks: true,
       },
     ],
   ]);
+
+// TODO(#17): nối API thật cho phiên và vai trò nhóm khi ghép khung nhóm.
+export const mockCurrentTaskUser = TUAN;
