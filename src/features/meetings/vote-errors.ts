@@ -1,15 +1,16 @@
 import { ApiError } from "@/lib/api-client";
+import { clearSession } from "@/lib/session";
 
 export type ResolvedSubmitVotesError = {
   message: string;
+  fieldMessages: string[];
   redirectToLogin: boolean;
   shouldRefetch: boolean;
 };
 
 /** Xóa cookie phiên đăng nhập ở phía client khi gặp lỗi 401. */
 export function clearMeetingAuthCookie(): void {
-  if (typeof document === "undefined") return;
-  document.cookie = "teamsync_token=; Path=/; Max-Age=0; SameSite=Lax";
+  clearSession();
 }
 
 /** Kiểm tra lỗi trả về từ API có phải 401 UNAUTHORIZED hay không. */
@@ -27,6 +28,7 @@ export function resolveSubmitVotesError(
   if (!(error instanceof ApiError)) {
     return {
       message: "Đã có lỗi xảy ra khi gửi bình chọn. Vui lòng thử lại.",
+      fieldMessages: [],
       redirectToLogin: false,
       shouldRefetch: false,
     };
@@ -35,6 +37,7 @@ export function resolveSubmitVotesError(
   if (isUnauthorizedApiError(error)) {
     return {
       message: error.message,
+      fieldMessages: [],
       redirectToLogin: true,
       shouldRefetch: false,
     };
@@ -48,6 +51,7 @@ export function resolveSubmitVotesError(
   ) {
     return {
       message: error.message,
+      fieldMessages: [],
       redirectToLogin: false,
       shouldRefetch: true,
     };
@@ -55,7 +59,8 @@ export function resolveSubmitVotesError(
 
   if (error.code === "VALIDATION_ERROR") {
     return {
-      message: error.fieldErrors[0]?.message ?? error.message,
+      message: error.message,
+      fieldMessages: error.fieldErrors.map((item) => item.message),
       redirectToLogin: false,
       shouldRefetch: false,
     };
@@ -63,6 +68,7 @@ export function resolveSubmitVotesError(
 
   return {
     message: error.message,
+    fieldMessages: [],
     redirectToLogin: false,
     shouldRefetch: false,
   };

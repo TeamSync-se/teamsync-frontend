@@ -154,7 +154,12 @@ export function useSubmitMeetingVotes(groupId: number, meetingId: number) {
   return useMutation({
     mutationFn: (input: SubmitVotesInput) =>
       submitMeetingVotes(groupId, meetingId, input),
-    onSuccess: () => {
+    onSuccess: (result) => {
+      queryClient.setQueryData<MeetingVotesSummary>(
+        meetingKeys.votes(groupId, meetingId),
+        (prev) =>
+          prev ? { ...prev, mySelectedSlotIds: result.selectedSlotIds } : prev,
+      );
       void queryClient.invalidateQueries({
         queryKey: meetingKeys.votes(groupId, meetingId),
       });
@@ -182,6 +187,7 @@ export function useMeetingVoteForm(
     null,
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fieldErrorMessages, setFieldErrorMessages] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const selectedIds = draftSelectedIds ?? votes.mySelectedSlotIds;
@@ -190,6 +196,7 @@ export function useMeetingVoteForm(
 
   const toggleSlot = (slotId: number) => {
     setErrorMessage(null);
+    setFieldErrorMessages([]);
     setSuccessMessage(null);
     const next = selectedIds.includes(slotId)
       ? selectedIds.filter((id) => id !== slotId)
@@ -200,11 +207,13 @@ export function useMeetingVoteForm(
   const resetSelection = () => {
     setDraftSelectedIds(null);
     setErrorMessage(null);
+    setFieldErrorMessages([]);
     setSuccessMessage(null);
   };
 
   const submitVotes = async () => {
     setErrorMessage(null);
+    setFieldErrorMessages([]);
     setSuccessMessage(null);
     const hadExistingVote = hasExistingVote;
     try {
@@ -234,8 +243,8 @@ export function useMeetingVoteForm(
         return;
       }
       setErrorMessage(resolved.message);
+      setFieldErrorMessages(resolved.fieldMessages);
       if (resolved.shouldRefetch) {
-        setDraftSelectedIds(null);
         onRefresh();
       }
     }
@@ -247,6 +256,7 @@ export function useMeetingVoteForm(
     hasExistingVote,
     isPending: submitMutation.isPending,
     errorMessage,
+    fieldErrorMessages,
     successMessage,
     toggleSlot,
     resetSelection,

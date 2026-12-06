@@ -31,6 +31,7 @@ export function MeetingVoteSection({
     hasExistingVote,
     isPending,
     errorMessage,
+    fieldErrorMessages,
     successMessage,
     toggleSlot,
     resetSelection,
@@ -91,6 +92,17 @@ export function MeetingVoteSection({
             ))}
           </div>
         )}
+
+        {fieldErrorMessages.length > 0 ? (
+          <ul
+            role="alert"
+            className="list-disc space-y-1 pl-5 text-label-sm text-error"
+          >
+            {fieldErrorMessages.map((msg, index) => (
+              <li key={`${index}-${msg}`}>{msg}</li>
+            ))}
+          </ul>
+        ) : null}
 
         {errorMessage ? (
           <div

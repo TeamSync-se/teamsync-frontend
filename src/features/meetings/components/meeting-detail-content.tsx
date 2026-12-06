@@ -49,7 +49,10 @@ export function MeetingDetailContent({
     return <MeetingDetailSkeleton />;
   }
 
-  if (detailQuery.isError || votesQuery.isError) {
+  if (
+    (!detailQuery.data || !votesQuery.data) &&
+    (detailQuery.isError || votesQuery.isError)
+  ) {
     const activeError = detailQuery.error ?? votesQuery.error;
     const isNotFound =
       activeError instanceof ApiError &&
