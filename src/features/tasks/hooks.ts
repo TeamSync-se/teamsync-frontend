@@ -1,20 +1,21 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  createTask,
   getGroupTasks,
   getTaskAssigneeOptions,
   getTaskDetail,
+  getTaskGroupContext,
 } from "@/features/tasks/api";
 import { DEFAULT_TASK_PAGE_SIZE } from "@/features/tasks/constants";
 import { normalizeTaskListQuery } from "@/features/tasks/format";
-import type { Page } from "@/lib/api-types";
 import type {
+  CreateTaskRequest,
   NormalizedTaskListQuery,
   TaskListQuery,
   TaskStatus,
-  TaskSummary,
 } from "@/features/tasks/types";
 
 export const taskKeys = {
@@ -26,6 +27,8 @@ export const taskKeys = {
     [...taskKeys.all(groupId), "detail", taskId] as const,
   assignees: (groupId: number | null) =>
     [...taskKeys.all(groupId), "assignees"] as const,
+  groupContext: (groupId: number | null) =>
+    [...taskKeys.all(groupId), "group-context"] as const,
 };
 
 /** Lấy danh sách nhiệm vụ của nhóm theo truy vấn hiện hành. */
@@ -50,16 +53,12 @@ export function useGroupTasks(
 /** Đọc hoặc tải bù trang đầu không lọc của nhóm để phân biệt nhóm vốn trống với lọc không khớp. */
 export function useGroupUnfilteredTasks(
   groupId: number | null,
-  shouldFetchIfMissing: boolean,
+  enabled: boolean,
 ) {
   const baseQuery = normalizeTaskListQuery({
     page: 0,
     size: DEFAULT_TASK_PAGE_SIZE,
   });
-  const queryClient = useQueryClient();
-  const cached = queryClient.getQueryData<Page<TaskSummary>>(
-    taskKeys.list(groupId, baseQuery),
-  );
 
   return useQuery({
     queryKey: taskKeys.list(groupId, baseQuery),
@@ -69,11 +68,11 @@ export function useGroupUnfilteredTasks(
       }
       return getGroupTasks(groupId, baseQuery, { signal });
     },
-    enabled: groupId !== null && shouldFetchIfMissing && cached === undefined,
+    enabled: groupId !== null && enabled,
   });
 }
 
-/** Lấy danh sách thành viên hiện tại của nhóm cho bộ lọc người phụ trách. */
+/** Lấy danh sách thành viên hiện tại của nhóm cho bộ lọc và chọn người phụ trách. */
 export function useTaskAssigneeOptions(groupId: number | null) {
   return useQuery({
     queryKey: taskKeys.assignees(groupId),
@@ -84,6 +83,29 @@ export function useTaskAssigneeOptions(groupId: number | null) {
       return getTaskAssigneeOptions(groupId, { signal });
     },
     enabled: groupId !== null,
+  });
+}
+
+/** Lấy thông tin tên nhóm và vai trò `myRole` hiện tại của người gọi trong nhóm. */
+export function useTaskGroupContext(groupId: number | null) {
+  return useQuery({
+    queryKey: taskKeys.groupContext(groupId),
+    queryFn: ({ signal }) => {
+      if (groupId === null) {
+        throw new Error("Mã nhóm không hợp lệ.");
+      }
+      return getTaskGroupContext(groupId, { signal });
+    },
+    enabled: groupId !== null,
+    retry: false,
+  });
+}
+
+/** Tạo nhiệm vụ mới trong nhóm (tắt tự động retry để không gửi trùng POST). */
+export function useCreateTask(groupId: number) {
+  return useMutation({
+    mutationFn: (body: CreateTaskRequest) => createTask(groupId, body),
+    retry: false,
   });
 }
 
