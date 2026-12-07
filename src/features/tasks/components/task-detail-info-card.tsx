@@ -1,5 +1,6 @@
 import { Calendar, Clock } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { TaskAssigneeEditor } from "@/features/tasks/components/task-assignee-editor";
 import { TaskStatusBadge } from "@/features/tasks/components/task-status-badge";
 import {
   formatDateTimeVi,
@@ -56,6 +57,10 @@ export function TaskDetailInfoCard({ task }: TaskDetailInfoCardProps) {
               {task.assignee.fullName}
             </span>
           </div>
+          <TaskAssigneeEditor
+            key={`${task.groupId}-${task.id}`}
+            task={task}
+          />
         </div>
 
         <div className="flex flex-col gap-1.5">
