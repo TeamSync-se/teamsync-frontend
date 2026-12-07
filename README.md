@@ -36,9 +36,33 @@ Mở http://localhost:3000.
 | `pnpm lint` | Kiểm tra code bằng ESLint |
 | `pnpm build` | Build bản production, đồng thời kiểm tra kiểu TypeScript |
 | `pnpm start` | Chạy bản đã build |
+| `pnpm e2e` | Chạy thử E2E trên trình duyệt với backend thật (xem mục dưới) |
 | `pnpm add <gói>` | Thêm thư viện (phải nêu lý do trong PR) |
 
 Trước khi mở pull request, `pnpm lint` và `pnpm build` phải chạy qua.
+
+## Chạy thử E2E
+
+Kịch bản trong `tests/e2e/` mở trình duyệt và đi qua đăng ký, đăng nhập, tạo nhóm trên frontend và backend thật, đúng như người dùng thao tác. Nên chạy trước buổi họp cuối tuần và sau khi gộp PR chạm tới đăng nhập hay nhóm. Lệnh này không chạy trong CI.
+
+1. Bật backend và CSDL trong thư mục repo backend: `docker compose --profile backend up -d --build --wait` (cần `JWT_SECRET`, xem README của backend).
+2. Ở repo này: `pnpm dev`.
+3. Mở terminal khác: `pnpm e2e`.
+
+Kịch bản dùng Chrome có sẵn trên máy, không tải thêm trình duyệt. Các biến môi trường tùy chọn:
+
+| Biến | Mặc định | Tác dụng |
+| --- | --- | --- |
+| `E2E_BROWSER` | `chrome` | Đặt `msedge` nếu máy chỉ có Edge |
+| `E2E_HEADED` | (trống) | Đặt `1` để thấy trình duyệt khi chạy |
+| `E2E_FE_URL` | `http://localhost:3000` | Địa chỉ frontend |
+| `E2E_API_URL` | `http://localhost:8080` | Địa chỉ backend, dùng để kiểm tra backend đã chạy chưa |
+
+`E2E_API_URL` chỉ dùng để kiểm tra backend; trang web vẫn gọi API theo `NEXT_PUBLIC_API_URL` trong `.env.local`. Hai địa chỉ phải trùng nhau, nếu không bước 1 vẫn qua nhưng các bước gọi API sẽ lỗi.
+
+Lệnh `pnpm e2e` ghi thẳng tên từng file kịch bản, vì trên Windows Node 20 không tự mở rộng `*`. Khi thêm kịch bản mới vào `tests/e2e/`, thêm cả tên file vào lệnh `e2e` trong `package.json`.
+
+Một bước lỗi thì ảnh chụp màn hình được lưu ở `test-results/e2e/` và các bước sau được bỏ qua. Mỗi lần chạy tạo thêm một tài khoản và một nhóm, nên chỉ chạy trên CSDL dev.
 
 ## Cấu trúc thư mục
 
