@@ -5,13 +5,20 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CreateTaskModal } from "@/features/tasks/components/create-task-modal";
+import {
+  classifyRoleSyncResult,
+  isNotFoundApiError,
+  type SyncRoleResult,
+} from "@/features/tasks/create-task-errors";
 import { taskKeys, useTaskGroupContext } from "@/features/tasks/hooks";
-import { ApiError } from "@/lib/api-client";
 
 type CreateTaskActionProps = {
   groupId: number;
   hideTrigger?: boolean;
 };
+
+const REVOKED_ROLE_MESSAGE =
+  "Bạn không còn quyền tạo nhiệm vụ trong nhóm này.";
 
 /**
  * Nút mở modal Tạo nhiệm vụ (màn 6.1 / 6.3).
@@ -27,22 +34,33 @@ export function CreateTaskAction({
   const [modalKey, setModalKey] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [revokedMessage, setRevokedMessage] = useState<string | null>(null);
+  const [forbiddenUpdatedAt, setForbiddenUpdatedAt] = useState<number | null>(
+    null,
+  );
 
+  const isGroupNotFound =
+    groupQuery.isError && isNotFoundApiError(groupQuery.error);
+  const isRoleBlockedBy403 =
+    forbiddenUpdatedAt !== null &&
+    groupQuery.dataUpdatedAt === forbiddenUpdatedAt;
   const isLeader =
-    groupQuery.isSuccess && groupQuery.data.myRole === "LEADER";
+    groupQuery.data?.myRole === "LEADER" &&
+    !isGroupNotFound &&
+    !isRoleBlockedBy403;
+  const keepModalMounted =
+    open && groupQuery.data !== undefined && !isGroupNotFound;
+  const noticeBanner = notice ? (
+    <p
+      role="status"
+      className="rounded-md border border-primary-fixed-dim bg-primary-subtle px-3 py-2 text-label-md text-primary-container"
+    >
+      {notice}
+    </p>
+  ) : null;
 
-  if (!isLeader) {
-    if (notice) {
-      return (
-        <p
-          role="status"
-          className="rounded-md border border-primary-fixed-dim bg-primary-subtle px-3 py-2 text-label-md text-primary-container"
-        >
-          {notice}
-        </p>
-      );
-    }
-    if (revokedMessage) {
+  if (!isLeader && !keepModalMounted) {
+    if (noticeBanner) return noticeBanner;
+    if (revokedMessage && !isGroupNotFound) {
       return (
         <p role="alert" className="text-label-md text-error">
           {revokedMessage}
@@ -65,55 +83,64 @@ export function CreateTaskAction({
     void queryClient.invalidateQueries({ queryKey: taskKeys.lists(groupId) });
   };
 
-  const handleSyncRole = async (): Promise<boolean> => {
-    const result = await groupQuery.refetch();
-    if (result.data?.myRole === "LEADER") {
+  const handleSyncRole = async (): Promise<SyncRoleResult> => {
+    const outcome = classifyRoleSyncResult(await groupQuery.refetch());
+    if (outcome.status === "leader") {
+      setForbiddenUpdatedAt(null);
       setRevokedMessage(null);
-      return true;
-    }
-    if (result.data?.myRole === "MEMBER") {
+    } else if (outcome.status === "forbidden") {
+      setForbiddenUpdatedAt(null);
       setOpen(false);
-      setRevokedMessage("Bạn không còn quyền tạo nhiệm vụ trong nhóm này.");
-      return false;
-    }
-    if (result.error instanceof ApiError && result.error.status === 404) {
+      setRevokedMessage(REVOKED_ROLE_MESSAGE);
+    } else if (outcome.status === "not-found") {
       setOpen(false);
       void queryClient.invalidateQueries({
         queryKey: taskKeys.assignees(groupId),
       });
     }
-    return false;
+    return outcome;
   };
 
-  if (hideTrigger && !notice && !open) {
-    return null;
-  }
+  const handleModalClose = () => {
+    setOpen(false);
+    if (isRoleBlockedBy403 || groupQuery.data?.myRole === "MEMBER") {
+      setRevokedMessage(REVOKED_ROLE_MESSAGE);
+      void groupQuery.refetch().then((result) => {
+        const outcome = classifyRoleSyncResult(result);
+        if (outcome.status === "leader") {
+          setForbiddenUpdatedAt(null);
+          setRevokedMessage(null);
+        } else if (outcome.status === "not-found") {
+          void queryClient.invalidateQueries({
+            queryKey: taskKeys.assignees(groupId),
+          });
+        }
+      });
+    }
+  };
+
+  const showTrigger = isLeader && !hideTrigger;
+  if (!showTrigger && !noticeBanner && !keepModalMounted) return null;
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {notice && (
-        <p
-          role="status"
-          className="rounded-md border border-primary-fixed-dim bg-primary-subtle px-3 py-2 text-label-md text-primary-container"
-        >
-          {notice}
-        </p>
-      )}
-      {!hideTrigger && (
+      {noticeBanner}
+      {showTrigger && (
         <Button onClick={handleOpen}>
           <Plus className="size-4" aria-hidden="true" />
           Tạo nhiệm vụ
         </Button>
       )}
-      {open && (
+      {keepModalMounted && groupQuery.data && (
         <CreateTaskModal
           key={`${groupId}-${modalKey}`}
           open
           groupId={groupId}
           groupName={groupQuery.data.name}
           isSyncingRole={groupQuery.isFetching}
-          onClose={() => setOpen(false)}
+          onClose={handleModalClose}
           onCreated={handleCreated}
+          onForbidden={() => setForbiddenUpdatedAt(groupQuery.dataUpdatedAt)}
           onSyncRole={handleSyncRole}
         />
       )}

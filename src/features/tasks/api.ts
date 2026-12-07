@@ -17,11 +17,13 @@ type ApiCallOptions = {
 };
 
 /**
- * Bộ nhớ tạm trong phiên cho các nhiệm vụ vừa tạo qua `POST /api/groups/{groupId}/tasks` thật,
- * để hai hàm đọc danh sách/chi tiết (đang chờ BE #23) vẫn hiển thị và lọc được ngay trên giao diện.
+ * TODO(#20): Xoá bộ nhớ tạm trong phiên này khi nối API thật GET danh sách/chi tiết nhiệm vụ (BE #23).
+ * Lưu các nhiệm vụ vừa tạo qua `POST /api/groups/{groupId}/tasks` để hai hàm đọc danh sách/chi tiết
+ * vẫn hiển thị và lọc được ngay trên giao diện trong khi chờ BE #23.
  */
 const sessionCreatedTasksByGroup = new Map<number, TaskDetail[]>();
 
+// TODO(#20): Xoá hàm ghi tạm này cùng `sessionCreatedTasksByGroup` khi nối BE #23.
 function recordSessionCreatedTask(groupId: number, created: TaskDetail): void {
   const existing = sessionCreatedTasksByGroup.get(groupId) ?? [];
   const next = [
