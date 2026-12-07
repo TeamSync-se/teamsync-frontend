@@ -1,5 +1,6 @@
 "use client";
 
+import { CreateTaskAction } from "@/features/tasks/components/create-task-action";
 import { TaskCardList } from "@/features/tasks/components/task-card-list";
 import { TaskFiltersBar } from "@/features/tasks/components/task-filters-bar";
 import { TaskPagination } from "@/features/tasks/components/task-pagination";
@@ -11,11 +12,13 @@ import {
   TasksOutOfRangeState,
 } from "@/features/tasks/components/tasks-list-states";
 import { DEFAULT_TASK_PAGE_SIZE } from "@/features/tasks/constants";
+import { findNotFoundApiError } from "@/features/tasks/create-task-errors";
 import { parsePositiveIntId } from "@/features/tasks/format";
 import {
   useGroupTasks,
   useGroupUnfilteredTasks,
   useTaskAssigneeOptions,
+  useTaskGroupContext,
   useTaskListFilters,
 } from "@/features/tasks/hooks";
 import { ApiError } from "@/lib/api-client";
@@ -47,18 +50,30 @@ function TasksListContent({ groupId }: { groupId: number }) {
     size: DEFAULT_TASK_PAGE_SIZE,
   });
   const membersQuery = useTaskAssigneeOptions(groupId);
+  const groupQuery = useTaskGroupContext(groupId);
   const pageData = tasksQuery.data;
+  const groupNotFoundError = findNotFoundApiError(
+    membersQuery.isError && membersQuery.error,
+    groupQuery.isError && groupQuery.error,
+  );
+  const fatalListError = groupNotFoundError ?? (tasksQuery.isError ? tasksQuery.error : null);
   const shouldVerifyEmptyGroup = filters.hasActiveFilters && pageData?.totalItems === 0;
   const unfilteredQuery = useGroupUnfilteredTasks(groupId, shouldVerifyEmptyGroup);
-  const membersError = membersQuery.isError
+  const membersError = membersQuery.isError && !groupNotFoundError
     ? membersQuery.error instanceof ApiError
       ? membersQuery.error.message
       : "Không tải được danh sách thành viên. Vui lòng thử lại."
     : null;
-  const hideFiltersForFatalError = tasksQuery.isError && !filters.hasActiveFilters;
+  const hideFiltersForFatalError =
+    Boolean(groupNotFoundError) || (tasksQuery.isError && !filters.hasActiveFilters);
   const isWaitingUnfilteredCheck =
-    shouldVerifyEmptyGroup && unfilteredQuery.data === undefined && unfilteredQuery.isFetching;
-  const isGroupEmpty = !filters.hasActiveFilters || unfilteredQuery.data?.totalItems === 0;
+    shouldVerifyEmptyGroup && !unfilteredQuery.data?.totalItems && unfilteredQuery.isFetching;
+  const isGroupEmpty =
+    !filters.hasActiveFilters || (unfilteredQuery.isSuccess && unfilteredQuery.data.totalItems === 0);
+  const retryMembersAndRole = () => {
+    void membersQuery.refetch();
+    void groupQuery.refetch();
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
@@ -69,19 +84,24 @@ function TasksListContent({ groupId }: { groupId: number }) {
             Quản lý và theo dõi danh sách công việc trong nhóm.
           </p>
         </div>
-        {!hideFiltersForFatalError && !tasksQuery.isError && (
-          <div className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-surface px-3 text-label-md text-secondary-text">
-            <span>Tổng số:</span>
-            {tasksQuery.isPending || pageData === undefined ? (
-              <span
-                aria-hidden="true"
-                className="inline-block h-4 w-16 animate-pulse rounded-md bg-surface-container"
-              />
-            ) : (
-              <span className="font-semibold text-primary-text">
-                {pageData.totalItems} nhiệm vụ
-              </span>
+        {!groupNotFoundError && (
+          <div className="flex flex-wrap items-center gap-3">
+            {!hideFiltersForFatalError && !tasksQuery.isError && (
+              <div className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-surface px-3 text-label-md text-secondary-text">
+                <span>Tổng số:</span>
+                {tasksQuery.isPending || pageData === undefined ? (
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-4 w-16 animate-pulse rounded-md bg-surface-container"
+                  />
+                ) : (
+                  <span className="font-semibold text-primary-text">
+                    {pageData.totalItems} nhiệm vụ
+                  </span>
+                )}
+              </div>
             )}
+            <CreateTaskAction key={groupId} groupId={groupId} hideTrigger={hideFiltersForFatalError} />
           </div>
         )}
       </div>
@@ -96,20 +116,20 @@ function TasksListContent({ groupId }: { groupId: number }) {
           members={membersQuery.data ?? []}
           isLoadingMembers={membersQuery.isPending}
           membersError={membersError}
-          onRetryMembers={() => void membersQuery.refetch()}
+          onRetryMembers={retryMembersAndRole}
         />
       )}
-      {tasksQuery.isPending || isWaitingUnfilteredCheck ? (
+      {(tasksQuery.isPending && !groupNotFoundError) || isWaitingUnfilteredCheck ? (
         <TasksListSkeleton />
-      ) : tasksQuery.isError || !pageData ? (
+      ) : fatalListError || !pageData ? (
         <TasksErrorState
           kind="api"
           groupId={groupId}
-          error={tasksQuery.error}
-          isRetrying={tasksQuery.isFetching || membersQuery.isFetching}
+          error={fatalListError}
+          isRetrying={tasksQuery.isFetching || membersQuery.isFetching || groupQuery.isFetching}
           onRetry={() => {
             void tasksQuery.refetch();
-            void membersQuery.refetch();
+            retryMembersAndRole();
           }}
         />
       ) : pageData.totalPages > 0 && filters.page >= pageData.totalPages ? (

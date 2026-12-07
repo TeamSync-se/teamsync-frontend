@@ -1,9 +1,13 @@
-import { ApiError } from "@/lib/api-client";
+import { ApiError, apiFetch } from "@/lib/api-client";
 import type { Page } from "@/lib/api-types";
 import { normalizeTaskListQuery } from "@/features/tasks/format";
 import { MOCK_GROUP_TASK_STORES } from "@/features/tasks/mock-data";
 import type {
+  CreateTaskRequest,
+  GroupMemberApiItem,
+  ReassignTaskRequest,
   TaskDetail,
+  TaskGroupContext,
   TaskListQuery,
   TaskMemberOption,
   TaskSummary,
@@ -13,8 +17,26 @@ type ApiCallOptions = {
   signal?: AbortSignal;
 };
 
-/** TODO(#20): giả lập một lỗi tải thành viên khi thử kịch bản lỗi kép ở `/groups/4/tasks`. */
-let mockGroup4MembersFailure: "idle" | "pending" | "consumed" = "idle";
+/**
+ * TODO(#20): Xoá bộ nhớ tạm trong phiên này khi nối API thật GET danh sách/chi tiết nhiệm vụ (BE #23).
+ * Lưu các nhiệm vụ vừa tạo qua `POST /api/groups/{groupId}/tasks` để hai hàm đọc danh sách/chi tiết
+ * vẫn hiển thị và lọc được ngay trên giao diện trong khi chờ BE #23.
+ */
+const sessionCreatedTasksByGroup = new Map<number, TaskDetail[]>();
+
+// TODO(#20): Xoá hàm ghi tạm này cùng `sessionCreatedTasksByGroup` khi nối BE #23.
+function recordSessionCreatedTask(groupId: number, created: TaskDetail): void {
+  const existing = sessionCreatedTasksByGroup.get(groupId) ?? [];
+  const next = [
+    ...existing.filter((item) => item.id !== created.id),
+    {
+      ...created,
+      assignee: { ...created.assignee },
+      creator: { ...created.creator },
+    },
+  ];
+  sessionCreatedTasksByGroup.set(groupId, next);
+}
 
 function waitWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
   if (signal?.aborted) {
@@ -36,7 +58,10 @@ function waitWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-function getMockStoreOrThrow(groupId: number) {
+function getMockTasksForGroupOrThrow(groupId: number): {
+  tasks: TaskDetail[];
+  failOnFilteredTasks: boolean;
+} {
   if (groupId === 500) {
     throw new ApiError(
       500,
@@ -44,16 +69,25 @@ function getMockStoreOrThrow(groupId: number) {
       "INTERNAL_ERROR",
     );
   }
-
-  const store = MOCK_GROUP_TASK_STORES.get(groupId);
-  if (!store) {
+  if (groupId === 999) {
     throw new ApiError(
       404,
       "Không tìm thấy nhóm hoặc bạn không thuộc nhóm này.",
       "NOT_FOUND",
     );
   }
-  return store;
+
+  const store = MOCK_GROUP_TASK_STORES.get(groupId);
+  const createdInSession = sessionCreatedTasksByGroup.get(groupId) ?? [];
+  const createdIds = new Set(createdInSession.map((item) => item.id));
+  const baseTasks = (store?.tasks ?? []).filter(
+    (item) => !createdIds.has(item.id),
+  );
+
+  return {
+    tasks: [...baseTasks, ...createdInSession],
+    failOnFilteredTasks: Boolean(store?.failOnFilteredTasks),
+  };
 }
 
 function toTaskSummary(detail: TaskDetail): TaskSummary {
@@ -86,11 +120,8 @@ export async function getGroupTasks(
   );
   await waitWithSignal(180, options.signal);
 
-  const store = getMockStoreOrThrow(groupId);
+  const store = getMockTasksForGroupOrThrow(groupId);
   if (store.failOnFilteredTasks && hasFilter) {
-    if (normalized.assigneeId !== undefined && mockGroup4MembersFailure === "idle") {
-      mockGroup4MembersFailure = "pending";
-    }
     throw new ApiError(
       500,
       "Không thể tải danh sách nhiệm vụ theo bộ lọc. Vui lòng thử lại.",
@@ -121,9 +152,12 @@ export async function getGroupTasks(
     });
 
   const start = normalized.page * normalized.size;
-  const items = matched.slice(start, start + normalized.size).map(toTaskSummary);
+  const items = matched
+    .slice(start, start + normalized.size)
+    .map(toTaskSummary);
   const totalItems = matched.length;
-  const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / normalized.size);
+  const totalPages =
+    totalItems === 0 ? 0 : Math.ceil(totalItems / normalized.size);
 
   return {
     items,
@@ -153,7 +187,7 @@ export async function getTaskDetail(
     );
   }
 
-  const store = getMockStoreOrThrow(groupId);
+  const store = getMockTasksForGroupOrThrow(groupId);
   const found = store.tasks.find((item) => item.id === taskId);
   if (!found) {
     throw new ApiError(
@@ -171,28 +205,59 @@ export async function getTaskDetail(
 }
 
 /**
- * Lấy danh sách thành viên hiện tại của nhóm để dùng trong bộ lọc người phụ trách.
+ * Lấy danh sách thành viên hiện tại của nhóm từ `GET /api/groups/{groupId}/members` (BE #14),
+ * ánh xạ `userId` sang `id` để dùng chung cho bộ lọc và biểu mẫu tạo nhiệm vụ.
  */
 export async function getTaskAssigneeOptions(
   groupId: number,
   options: ApiCallOptions = {},
 ): Promise<TaskMemberOption[]> {
-  // TODO(#20): nối API thật danh sách thành viên nhóm (BE #14) qua apiFetch và map về TaskMemberOption
-  await waitWithSignal(160, options.signal);
+  const members = await apiFetch<GroupMemberApiItem[]>(
+    `/api/groups/${groupId}/members`,
+    { signal: options.signal },
+  );
+  return members.map((member) => ({
+    id: member.userId,
+    fullName: member.fullName,
+  }));
+}
 
-  const store = getMockStoreOrThrow(groupId);
-  const shouldFailOnce =
-    store.failOnFilteredTasks && mockGroup4MembersFailure === "pending";
-  if (shouldFailOnce) {
-    mockGroup4MembersFailure = "consumed";
-  }
-  if (store.memberLoadFails || shouldFailOnce) {
-    throw new ApiError(
-      500,
-      "Không tải được danh sách thành viên. Vui lòng thử lại.",
-      "INTERNAL_ERROR",
-    );
-  }
+/** Lấy tên nhóm và vai trò `myRole` của người gọi từ `GET /api/groups/{groupId}` (BE #11). */
+export function getTaskGroupContext(
+  groupId: number,
+  options: ApiCallOptions = {},
+): Promise<TaskGroupContext> {
+  return apiFetch<TaskGroupContext>(`/api/groups/${groupId}`, {
+    signal: options.signal,
+  });
+}
 
-  return store.members.map((member) => ({ ...member }));
+/** Tạo nhiệm vụ mới trong nhóm qua `POST /api/groups/{groupId}/tasks` (BE #20). */
+export async function createTask(
+  groupId: number,
+  body: CreateTaskRequest,
+): Promise<TaskDetail> {
+  const created = await apiFetch<TaskDetail>(`/api/groups/${groupId}/tasks`, {
+    method: "POST",
+    body,
+  });
+  recordSessionCreatedTask(groupId, created);
+  return created;
+}
+
+/** Phân công lại người phụ trách nhiệm vụ qua `PATCH /api/groups/{groupId}/tasks/{taskId}/assignee` (BE #21). */
+export async function reassignTask(
+  groupId: number,
+  taskId: number,
+  body: ReassignTaskRequest,
+): Promise<TaskDetail> {
+  const updated = await apiFetch<TaskDetail>(
+    `/api/groups/${groupId}/tasks/${taskId}/assignee`,
+    {
+      method: "PATCH",
+      body,
+    },
+  );
+  recordSessionCreatedTask(groupId, updated);
+  return updated;
 }

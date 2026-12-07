@@ -32,10 +32,28 @@ export type TaskDetail = {
   updatedAt: string;
 };
 
-/** Lựa chọn thành viên dùng cho bộ lọc người phụ trách, tách khỏi DTO thô của BE #14. */
+/** Lựa chọn thành viên dùng cho bộ lọc và chọn người phụ trách, tách khỏi DTO thô của BE #14. */
 export type TaskMemberOption = {
   id: number;
   fullName: string;
+};
+
+export type TaskGroupRole = "LEADER" | "MEMBER";
+
+/** Thông tin nhóm và vai trò người gọi từ `GET /api/groups/{groupId}` (`docs/api/groups.md` mục 4). */
+export type TaskGroupContext = {
+  id: number;
+  name: string;
+  myRole: TaskGroupRole;
+};
+
+/** Phần tử thành viên nhóm từ `GET /api/groups/{groupId}/members` (`docs/api/groups.md` mục 5, BE #14). */
+export type GroupMemberApiItem = {
+  userId: number;
+  fullName: string;
+  email: string;
+  role: TaskGroupRole;
+  joinedAt: string;
 };
 
 /** Tham số truy vấn danh sách nhiệm vụ gửi lên API. */
@@ -54,4 +72,17 @@ export type NormalizedTaskListQuery = {
   assigneeId?: number;
   page: number;
   size: number;
+};
+
+/** Payload tạo nhiệm vụ gửi lên `POST /api/groups/{groupId}/tasks` (`docs/api/tasks.md` mục 3, BE #20). */
+export type CreateTaskRequest = {
+  title: string;
+  description?: string;
+  assigneeId: number;
+  dueDate: string;
+};
+
+/** Payload phân công lại người phụ trách gửi lên `PATCH /api/groups/{groupId}/tasks/{taskId}/assignee` (`docs/api/tasks.md` mục 7, BE #21). */
+export type ReassignTaskRequest = {
+  assigneeId: number;
 };
