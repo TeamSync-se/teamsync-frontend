@@ -127,8 +127,7 @@ step("Đăng ký trùng email thì ô Email báo lỗi", async () => {
   await fillRegisterForm();
   const response = await waitForApi("POST", "/api/auth/register", submit);
   assert.equal(response.status(), 409);
-  await page.locator('input[aria-invalid="true"]').first().waitFor();
-  assert.equal(await page.getByLabel("Email").getAttribute("aria-invalid"), "true");
+  await page.locator('#email[aria-invalid="true"]').waitFor();
   assert.equal(new URL(page.url()).pathname, "/register");
 });
 
@@ -153,7 +152,10 @@ step("Đăng nhập đúng thì quay về trang trong next", async () => {
 });
 
 step("Tạo nhóm từ modal và mở trang nhóm", async () => {
-  await page.getByRole("button", { name: "Tạo nhóm" }).click();
+  // Tài khoản mới chưa có nhóm. Chờ danh sách tải xong (trạng thái rỗng cũng có nút "Tạo nhóm")
+  // rồi bấm nút ở đầu trang, để không phụ thuộc vào việc bấm trước hay sau khi API trả về.
+  await page.getByText("Bạn chưa tham gia nhóm nào.").waitFor();
+  await page.getByRole("button", { name: "Tạo nhóm" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Tên nhóm").fill(groupName);
   await dialog.getByLabel("Mô tả nhóm").fill("Nhóm tạo bởi kịch bản E2E");
