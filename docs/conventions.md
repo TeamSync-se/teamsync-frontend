@@ -78,6 +78,15 @@ Nguồn chuẩn là hệ thiết kế **Slate** ([`DESIGN.md`](design/DESIGN.md)
 - Giao diện phải dùng được ở bề rộng điện thoại (từ 360px) đến màn hình máy tính.
 - HTML prototype chỉ để tham khảo bố cục. Không chép nguyên vào dự án, vì nó dùng Tailwind bản CDN và cấu hình khác.
 
+### Giữ giao diện thống nhất khi nhiều người cùng làm
+
+1. **Chỉ có một bộ thành phần.** Thiếu thành phần thì thêm vào `components/ui` bằng một pull request riêng, trưởng frontend duyệt, rồi cả nhóm dùng chung. Không tự làm bản riêng trong `features/`.
+2. **Làm theo màn hình mẫu.** Danh sách nhóm (FE #7, `src/features/groups/`) là màn hình mẫu: gọi API qua `api.ts`, đủ bốn trạng thái, form báo lỗi dưới từng ô nhập. Màn hình khác làm theo đúng cấu trúc này.
+3. **Chỉ có một khung trang nhóm.** Trang `/groups/[groupId]` và thanh điều hướng giữa tin nhắn, tài nguyên, nhiệm vụ, cuộc họp do trưởng frontend giữ. Trang con chỉ gắn vào khung này, không tự làm thanh điều hướng riêng; cần thêm mục điều hướng thì báo trưởng frontend.
+4. **Bám prototype.** Muốn làm khác prototype thì ghi lý do vào issue trước khi làm. Màn hình chưa có prototype (như thông báo, FE #21) thì phác bố cục và hỏi trưởng frontend trước.
+5. **Một cách báo lỗi.** Hiển thị `detail` backend trả về qua `lib/api-client.ts`, không tự viết câu báo lỗi riêng cho từng trang (xem mục "Gọi API").
+6. **Mọi pull request frontend do trưởng frontend duyệt** để kiểm tra giao diện đúng Slate và prototype. Pull request của chính trưởng frontend thì một bạn khác duyệt.
+
 ## Gọi API
 
 - Mọi lời gọi tới backend đi qua `lib/api-client.ts`. Không gọi `fetch` trực tiếp trong component.

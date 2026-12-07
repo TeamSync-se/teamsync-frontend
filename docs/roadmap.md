@@ -108,11 +108,23 @@ Mọi tính năng khác đều cần đăng nhập và có nhóm, nên làm trư
 | 7.1 | Dashboard cá nhân | `/dashboard` |
 | 7.2 | Dashboard lọc theo nhóm | `/dashboard?group=[groupId]` |
 
+## Phân công
+
+Chốt ngày 2026-11-20, áp dụng đến hết đồ án. Mỗi người làm cả backend lẫn frontend của tính năng mình nhận, trừ nền tảng và F1 (chia theo phía). `#n` là issue repo backend, `FE #n` là issue repo này.
+
+| Người | Vai trò | Backend | Frontend |
+| --- | --- | --- | --- |
+| Đặng Quang Sang (`sangcotdo2407`) | Trưởng backend | Nền tảng #1, #5, #7, #12; F1 #8–#11, #13–#15; tài nguyên #18, #19; AI tóm tắt #25 | FE #13 tải lên tài nguyên, FE #14 danh sách và chi tiết tài nguyên, FE #16 bảng AI tóm tắt |
+| Phạm Quang Sang (`coangsang`) | Trưởng frontend: giữ Slate, `components/ui`, `components/layout`, `lib/`; duyệt mọi PR frontend | Nhắn tin #16, realtime STOMP #17, thread #24 | FE #2, FE #3 nền tảng; F1 FE #4–#10; FE #11 nhắn tin, FE #12 realtime, FE #15 thread |
+| Hồ Văn Lý (`vly-us-ninjacoder2k6`) | Điều phối tiến độ, họp tuần, dữ liệu demo | #2 `.env.example`; nhiệm vụ #20–#23; thông báo #26; dữ liệu mẫu #33 | FE #17–#20 nhiệm vụ, FE #21 thông báo |
+| Võ Gia Phúc (`GiaaPhuc`) | Tích hợp, CI, test case, triển khai | #4 CI; cuộc họp #27–#31; dashboard #32 | FE #22–#26 cuộc họp, FE #27 dashboard |
+
+Milestone 3 (chỉ làm khi xong Milestone 1, người nhận tự tạo issue frontend tương ứng): Đặng Sang #35, #38, #42; Phạm Sang #37; Lý #34, #36, #39; Phúc #40, #41, #43.
+
 ## Cần chốt trong buổi họp
 
 | # | Câu hỏi | Đề xuất | Cần ai |
 | --- | --- | --- | --- |
-| 8 | Ai làm phân hệ nào ở giai đoạn 2? | Chia theo bảng giai đoạn 2, mỗi phân hệ một người chính | Cả nhóm |
 | 9 | Issue frontend đặt ở repo nào? | Repo frontend, dẫn link sang issue backend tương ứng | Cả nhóm |
 
 Một điểm lệch cần lưu ý: bo góc trong HTML prototype (`DEFAULT` 0.125rem) khác với `DESIGN.md` (`DEFAULT` 0.25rem). Đề xuất lấy `DESIGN.md` làm chuẩn.
