@@ -8,12 +8,14 @@ import {
   getTaskAssigneeOptions,
   getTaskDetail,
   getTaskGroupContext,
+  reassignTask,
 } from "@/features/tasks/api";
 import { DEFAULT_TASK_PAGE_SIZE } from "@/features/tasks/constants";
 import { normalizeTaskListQuery } from "@/features/tasks/format";
 import type {
   CreateTaskRequest,
   NormalizedTaskListQuery,
+  ReassignTaskRequest,
   TaskListQuery,
   TaskStatus,
 } from "@/features/tasks/types";
@@ -105,6 +107,16 @@ export function useTaskGroupContext(groupId: number | null) {
 export function useCreateTask(groupId: number) {
   return useMutation({
     mutationFn: (body: CreateTaskRequest) => createTask(groupId, body),
+    retry: false,
+  });
+}
+
+/** Phân công lại người phụ trách nhiệm vụ (tắt tự động retry để không gửi trùng PATCH). */
+export function useReassignTask(groupId: number, taskId: number) {
+  return useMutation({
+    mutationKey: [...taskKeys.detail(groupId, taskId), "reassign"],
+    mutationFn: (body: ReassignTaskRequest) =>
+      reassignTask(groupId, taskId, body),
     retry: false,
   });
 }

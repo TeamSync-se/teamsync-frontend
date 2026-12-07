@@ -81,3 +81,8 @@ export type CreateTaskRequest = {
   assigneeId: number;
   dueDate: string;
 };
+
+/** Payload phân công lại người phụ trách gửi lên `PATCH /api/groups/{groupId}/tasks/{taskId}/assignee` (`docs/api/tasks.md` mục 7, BE #21). */
+export type ReassignTaskRequest = {
+  assigneeId: number;
+};

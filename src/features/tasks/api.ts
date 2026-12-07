@@ -5,6 +5,7 @@ import { MOCK_GROUP_TASK_STORES } from "@/features/tasks/mock-data";
 import type {
   CreateTaskRequest,
   GroupMemberApiItem,
+  ReassignTaskRequest,
   TaskDetail,
   TaskGroupContext,
   TaskListQuery,
@@ -242,4 +243,21 @@ export async function createTask(
   });
   recordSessionCreatedTask(groupId, created);
   return created;
+}
+
+/** Phân công lại người phụ trách nhiệm vụ qua `PATCH /api/groups/{groupId}/tasks/{taskId}/assignee` (BE #21). */
+export async function reassignTask(
+  groupId: number,
+  taskId: number,
+  body: ReassignTaskRequest,
+): Promise<TaskDetail> {
+  const updated = await apiFetch<TaskDetail>(
+    `/api/groups/${groupId}/tasks/${taskId}/assignee`,
+    {
+      method: "PATCH",
+      body,
+    },
+  );
+  recordSessionCreatedTask(groupId, updated);
+  return updated;
 }
