@@ -58,6 +58,10 @@ Kịch bản dùng Chrome có sẵn trên máy, không tải thêm trình duyệ
 | `E2E_FE_URL` | `http://localhost:3000` | Địa chỉ frontend |
 | `E2E_API_URL` | `http://localhost:8080` | Địa chỉ backend, dùng để kiểm tra backend đã chạy chưa |
 
+`E2E_API_URL` chỉ dùng để kiểm tra backend; trang web vẫn gọi API theo `NEXT_PUBLIC_API_URL` trong `.env.local`. Hai địa chỉ phải trùng nhau, nếu không bước 1 vẫn qua nhưng các bước gọi API sẽ lỗi.
+
+Lệnh `pnpm e2e` ghi thẳng tên từng file kịch bản, vì trên Windows Node 20 không tự mở rộng `*`. Khi thêm kịch bản mới vào `tests/e2e/`, thêm cả tên file vào lệnh `e2e` trong `package.json`.
+
 Một bước lỗi thì ảnh chụp màn hình được lưu ở `test-results/e2e/` và các bước sau được bỏ qua. Mỗi lần chạy tạo thêm một tài khoản và một nhóm, nên chỉ chạy trên CSDL dev.
 
 ## Cấu trúc thư mục

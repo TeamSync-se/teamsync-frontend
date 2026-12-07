@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "e2e": "node --test tests/e2e/*.e2e.mjs"
+    "e2e": "node --test tests/e2e/login-create-group.e2e.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",
