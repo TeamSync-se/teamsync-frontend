@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 type MeetingListErrorProps = {
+  title?: string;
   message: string;
   isNotFound?: boolean;
   isRetrying?: boolean;
@@ -13,6 +14,7 @@ type MeetingListErrorProps = {
 
 /** Trạng thái lỗi hiển thị thông báo tiếng Việt và nút thử lại hoặc quay về. */
 export function MeetingListError({
+  title = "Không tải được danh sách cuộc họp",
   message,
   isNotFound = false,
   isRetrying = false,
@@ -29,9 +31,7 @@ export function MeetingListError({
       >
         <AlertCircle className="size-6" />
       </div>
-      <h2 className="mt-4 text-headline-sm text-primary-text">
-        Không tải được danh sách cuộc họp
-      </h2>
+      <h2 className="mt-4 text-headline-sm text-primary-text">{title}</h2>
       <p className="mt-1 max-w-md text-body-md text-secondary-text">{message}</p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
         {onRetry ? (
