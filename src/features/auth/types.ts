@@ -23,3 +23,7 @@ export type RegisterInput = {
   password: string;
   confirmPassword: string;
 };
+
+export type UpdateProfileInput = {
+  fullName: string;
+};
