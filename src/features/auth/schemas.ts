@@ -2,6 +2,12 @@ import { z } from "zod";
 
 /* Quy tắc khớp `docs/api/auth.md`; backend vẫn kiểm tra lại. */
 
+const fullName = z
+  .string()
+  .trim()
+  .min(1, "Họ tên không được để trống")
+  .max(100, "Họ tên tối đa 100 ký tự");
+
 const email = z
   .string()
   .trim()
@@ -14,13 +20,13 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Mật khẩu không được để trống"),
 });
 
+export const profileSchema = z.object({
+  fullName,
+});
+
 export const registerSchema = z
   .object({
-    fullName: z
-      .string()
-      .trim()
-      .min(1, "Họ tên không được để trống")
-      .max(100, "Họ tên tối đa 100 ký tự"),
+    fullName,
     email,
     password: z
       .string()
