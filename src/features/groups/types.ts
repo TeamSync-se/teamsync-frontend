@@ -15,3 +15,17 @@ export type CreateGroupInput = {
   name: string;
   description: string;
 };
+
+export type UpdateGroupInput = {
+  name: string;
+  description: string;
+};
+
+export type GroupMember = {
+  userId: number;
+  fullName: string;
+  email: string;
+  /** Vai trò của chính thành viên đó trong nhóm. */
+  role: GroupRole;
+  joinedAt: string;
+};

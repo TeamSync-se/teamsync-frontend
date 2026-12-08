@@ -9,3 +9,6 @@ export const createGroupSchema = z.object({
     .max(100, "Tên nhóm tối đa 100 ký tự"),
   description: z.string().trim().max(500, "Mô tả nhóm tối đa 500 ký tự"),
 });
+
+/* Mục 11 (sửa thông tin nhóm) có cùng giới hạn độ dài và quy tắc với mục 2 (tạo nhóm). */
+export const updateGroupSchema = createGroupSchema;
