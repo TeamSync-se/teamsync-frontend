@@ -29,8 +29,11 @@ function handleGroupMutationError(
   // 404 có hai nghĩa, phân biệt bằng `detail` (groups.md mục 12).
   if (error.status === 404 && error.message === "Không tìm thấy thành viên") {
     queryClient.invalidateQueries({ queryKey: groupMembersKey(groupId) });
-  } else if (error.status === 403 || error.status === 404) {
-    // Mất quyền Trưởng nhóm hoặc không còn trong nhóm: tải lại nhóm để trang đổi theo.
+  } else if (error.status === 404) {
+    // Nhóm không còn tồn tại hoặc không còn trong nhóm: xoá dữ liệu cũ rồi tải lại.
+    queryClient.resetQueries({ queryKey: groupKey(groupId), exact: true });
+  } else if (error.status === 403) {
+    // Mất quyền Trưởng nhóm: tải lại thông tin nhóm để cập nhật vai trò.
     queryClient.invalidateQueries({ queryKey: groupKey(groupId), exact: true });
   }
 }

@@ -5,13 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApiError } from "@/lib/api-client";
 import { errorMessage } from "@/lib/form-errors";
-import { useGroup } from "../hooks";
+import { useGroup, useGroupMembers } from "../hooks";
 import { GroupInfoForm } from "./group-info-form";
+import { GroupNotFound } from "./group-not-found";
 import { MemberRolesTable } from "./member-roles-table";
 
 /** Màn hình 2.6 Quản lý nhóm. Chỉ Trưởng nhóm mới có quyền chỉnh sửa và chuyển quyền. */
 export function GroupSettings({ groupId }: { groupId: string }) {
   const { data: group, error, isPending, refetch } = useGroup(groupId);
+  // Dùng chung cache với bảng thành viên: 404/400 ở đây cũng nghĩa là không tìm thấy nhóm.
+  const { error: membersError } = useGroupMembers(groupId);
 
   if (isPending) {
     return (
@@ -23,23 +26,19 @@ export function GroupSettings({ groupId }: { groupId: string }) {
     );
   }
 
+  if (isGroupNotFound(error) || isGroupNotFound(membersError)) {
+    return <GroupNotFound />;
+  }
+
   if (!group) {
-    const notFound =
-      error instanceof ApiError && (error.status === 404 || error.status === 400);
     return (
       <Card className="flex flex-col items-center gap-3 text-center">
         <p role="alert" className="text-error">
-          {notFound ? "Không tìm thấy nhóm" : errorMessage(error)}
+          {errorMessage(error)}
         </p>
-        {notFound ? (
-          <Link href="/groups" className="text-label-md text-primary-container hover:underline">
-            Quay lại Nhóm của tôi
-          </Link>
-        ) : (
-          <Button variant="secondary" onClick={() => refetch()}>
-            Thử lại
-          </Button>
-        )}
+        <Button variant="secondary" onClick={() => refetch()}>
+          Thử lại
+        </Button>
       </Card>
     );
   }
@@ -65,4 +64,8 @@ export function GroupSettings({ groupId }: { groupId: string }) {
       <MemberRolesTable group={group} />
     </div>
   );
+}
+
+function isGroupNotFound(error: Error | null) {
+  return error instanceof ApiError && (error.status === 404 || error.status === 400);
 }
