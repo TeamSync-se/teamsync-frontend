@@ -25,7 +25,13 @@ const MODULES = [
 ];
 
 /** Màn hình 2.5 Tổng quan nhóm. Chỉ hiện dữ liệu backend đang có. */
-export function GroupOverview({ groupId }: { groupId: string }) {
+export function GroupOverview({
+  groupId,
+  transferred,
+}: {
+  groupId: string;
+  transferred?: boolean;
+}) {
   const { data: group, error, isPending, refetch } = useGroup(groupId);
 
   if (isPending) {
@@ -62,6 +68,14 @@ export function GroupOverview({ groupId }: { groupId: string }) {
 
   return (
     <div className="flex flex-col gap-margin">
+      {transferred && (
+        <Card
+          role="status"
+          className="border-primary-fixed-dim bg-primary-subtle text-primary-container"
+        >
+          Đã chuyển quyền Trưởng nhóm. Bạn hiện là thành viên.
+        </Card>
+      )}
       <Card className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <RoleBadge role={group.myRole} />
