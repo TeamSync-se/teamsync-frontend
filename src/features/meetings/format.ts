@@ -55,6 +55,11 @@ export type ProposedSlotDisplay = {
   durationMinutes: number;
 };
 
+export type MatrixSlotHeaderDisplay = {
+  shortDateText: string;
+  timeRangeText: string;
+};
+
 export type SafeExternalLink = {
   href: string;
   label: string;
@@ -228,4 +233,48 @@ export function getUserInitials(fullName: string): string {
   if (parts.length === 0) return "?";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
+}
+
+function formatShortVietnamDate(date: Date): string {
+  const parts = dateFormatter.formatToParts(date);
+  const day = parts.find((part) => part.type === "day")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  return day && month ? `${day}/${month}` : dateFormatter.format(date);
+}
+
+/** Định dạng ngắn ngày/giờ Việt Nam cho tiêu đề cột ma trận bình chọn. */
+export function formatMatrixSlotHeader(
+  startTimeIso: string,
+  endTimeIso: string,
+): MatrixSlotHeaderDisplay | null {
+  const startMs = Date.parse(startTimeIso);
+  const endMs = Date.parse(endTimeIso);
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) {
+    return null;
+  }
+
+  const startDate = new Date(startMs);
+  const endDate = new Date(endMs);
+  const startShortDay = formatShortVietnamDate(startDate);
+  const endShortDay = formatShortVietnamDate(endDate);
+  const isSameDay =
+    dateFormatter.format(startDate) === dateFormatter.format(endDate);
+  const baseRange = `${timeFormatter.format(startDate)} - ${timeFormatter.format(endDate)}`;
+
+  return {
+    shortDateText: startShortDay,
+    timeRangeText: isSameDay ? baseRange : `${baseRange} (${endShortDay})`,
+  };
+}
+
+/** Tính phần trăm đồng thuận an toàn, tránh chia 0 khi chưa có thành viên mời. */
+export function calculateConsensusPercent(
+  voteCount: number,
+  totalInvited: number,
+): number {
+  if (totalInvited <= 0) return 0;
+  return Math.min(
+    100,
+    Math.max(0, Math.round((voteCount / totalInvited) * 100)),
+  );
 }
