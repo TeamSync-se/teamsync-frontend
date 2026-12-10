@@ -129,7 +129,10 @@ function TaskDetailContent({
         />
       ) : (
         <div className="grid items-start gap-gutter lg:grid-cols-12">
-          <TaskDetailInfoCard task={detail} />
+          <TaskDetailInfoCard
+            key={`${detail.groupId}-${detail.id}`}
+            task={detail}
+          />
           <TaskDetailDiscussionPlaceholder />
         </div>
       )}
