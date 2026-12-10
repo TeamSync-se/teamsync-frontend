@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   classifyRoleSyncResult,
   isNotFoundApiError,
+  isUnauthorizedApiError,
+  roleSyncErrorMessage,
 } from "@/features/tasks/create-task-errors";
 import {
   taskKeys,
@@ -156,6 +158,8 @@ export function useTaskStatusEditor(task: TaskDetail) {
       if (!mountedRef.current) return;
 
       const roleOutcome = classifyRoleSyncResult(groupResult);
+      if (roleOutcome.status === "unauthorized") return;
+      if (userResult?.isError && isUnauthorizedApiError(userResult.error)) return;
       if (roleOutcome.status === "not-found") {
         setErrorState({
           unauthorized: false,
@@ -173,6 +177,16 @@ export function useTaskStatusEditor(task: TaskDetail) {
           isNetworkError: false,
           fieldError: null,
           generalError: roleOutcome.message,
+        });
+        return;
+      }
+      if (roleOutcome.status !== "leader" && userResult?.isError) {
+        setErrorState({
+          unauthorized: false,
+          deniedKind: "forbidden",
+          isNetworkError: false,
+          fieldError: null,
+          generalError: roleSyncErrorMessage(userResult.error),
         });
         return;
       }
@@ -268,10 +282,10 @@ export function useTaskStatusEditor(task: TaskDetail) {
             }
           });
       }
-      if (!mountedRef.current) return "saved";
+      if (!mountedRef.current) return didChange ? "saved" : "saved-unchanged";
       setDraft(null);
       setSavedNotice(didChange ? "Đã cập nhật trạng thái nhiệm vụ." : null);
-      return "saved";
+      return didChange ? "saved" : "saved-unchanged";
     } catch (error) {
       if (!mountedRef.current) return "failed";
       const resolved = resolveUpdateTaskStatusError(error);
@@ -287,7 +301,7 @@ export function useTaskStatusEditor(task: TaskDetail) {
         markTaskStatusForbidden(targetGroupId, targetTaskId, latestSnapshot);
         setLocalForbidden(latestSnapshot);
       }
-      return "failed";
+      return resolved.deniedKind === "not-found" ? "not-found" : "failed";
     } finally {
       submittingRef.current = false;
     }
@@ -300,6 +314,18 @@ export function useTaskStatusEditor(task: TaskDetail) {
       if (!mountedRef.current) return;
       const latest = queryClient.getQueryData<TaskDetail>(detailKey);
       if (latest && draft && latest.status === draft) {
+        void queryClient
+          .invalidateQueries(
+            { queryKey: taskKeys.lists(task.groupId) },
+            { throwOnError: true },
+          )
+          .catch(() => {
+            if (mountedRef.current) {
+              setListRefreshError(
+                "Trạng thái đã được lưu, nhưng chưa làm mới được danh sách nhiệm vụ.",
+              );
+            }
+          });
         setDraft(null);
         setErrorState(null);
         setSavedNotice("Đã cập nhật trạng thái nhiệm vụ.");

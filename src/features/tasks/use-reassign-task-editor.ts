@@ -26,8 +26,10 @@ const REVOKED_ASSIGN_MESSAGE =
 
 export type TaskSectionSaveOutcome =
   | "saved"
+  | "saved-unchanged"
   | "unchanged"
   | "failed"
+  | "not-found"
   | "unauthorized";
 
 /** Quản lý quyền nhóm, danh sách thành viên, lựa chọn nháp và gửi PATCH phân công lại (FE #18). */
@@ -231,7 +233,7 @@ export function useReassignTaskEditor(task: TaskDetail) {
       setNeedsMemberReload(false);
       setInvalidIds((prev) => prev.filter((id) => id !== saved.assignee.id));
       setSavedNotice(didChange ? "Đã cập nhật người phụ trách." : null);
-      return "saved";
+      return didChange ? "saved" : "saved-unchanged";
     } catch (error) {
       if (!mountedRef.current) return "failed";
       const resolved = resolveReassignTaskError(error);
@@ -247,7 +249,7 @@ export function useReassignTaskEditor(task: TaskDetail) {
           prev.includes(attemptedId) ? prev : [...prev, attemptedId],
         );
       }
-      return "failed";
+      return resolved.deniedKind === "not-found" ? "not-found" : "failed";
     } finally {
       submittingRef.current = false;
     }
@@ -260,6 +262,18 @@ export function useReassignTaskEditor(task: TaskDetail) {
       if (!mountedRef.current) return;
       const latest = queryClient.getQueryData<TaskDetail>(detailKey);
       if (latest && draft && latest.assignee.id === draft.id) {
+        void queryClient
+          .invalidateQueries(
+            { queryKey: taskKeys.lists(task.groupId) },
+            { throwOnError: true },
+          )
+          .catch(() => {
+            if (mountedRef.current) {
+              setListRefreshError(
+                "Đã lưu người phụ trách, nhưng chưa làm mới được danh sách nhiệm vụ.",
+              );
+            }
+          });
         setDraft(null);
         setErrorState(null);
         setSavedNotice("Đã cập nhật người phụ trách.");

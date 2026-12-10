@@ -67,7 +67,13 @@ export function useTaskDetailActions(
       const assigneeOutcome = runAssignee
         ? await assigneeEditor.handleSave()
         : "unchanged";
-      if (!mountedRef.current || assigneeOutcome === "unauthorized") return;
+      if (
+        !mountedRef.current ||
+        assigneeOutcome === "unauthorized" ||
+        assigneeOutcome === "not-found"
+      ) {
+        return;
+      }
 
       const statusOutcome = runStatus
         ? await statusEditor.handleSave()

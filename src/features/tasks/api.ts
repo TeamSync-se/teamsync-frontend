@@ -27,23 +27,16 @@ export function getGroupTasks(
   options: ApiCallOptions = {},
 ): Promise<Page<TaskSummary>> {
   const normalized = normalizeTaskListQuery(query);
-  const params = new URLSearchParams();
-  if (normalized.q) {
-    params.set("q", normalized.q);
-  }
-  if (normalized.status) {
-    params.set("status", normalized.status);
-  }
-  if (normalized.assigneeId !== undefined) {
-    params.set("assigneeId", String(normalized.assigneeId));
-  }
-  params.set("page", String(normalized.page));
-  params.set("size", String(normalized.size));
-
-  return apiFetch<Page<TaskSummary>>(
-    `/api/groups/${groupId}/tasks?${params.toString()}`,
-    { signal: options.signal },
-  );
+  return apiFetch<Page<TaskSummary>>(`/api/groups/${groupId}/tasks`, {
+    query: {
+      q: normalized.q,
+      status: normalized.status,
+      assigneeId: normalized.assigneeId,
+      page: normalized.page,
+      size: normalized.size,
+    },
+    signal: options.signal,
+  });
 }
 
 /**

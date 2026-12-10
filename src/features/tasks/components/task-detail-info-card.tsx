@@ -82,12 +82,13 @@ export function TaskDetailInfoCard({ task }: TaskDetailInfoCardProps) {
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
-          <label
-            htmlFor={statusEditor.canRenderEditor ? "task-status-select" : undefined}
-            className="text-label-sm text-secondary-text"
-          >
-            Trạng thái hiện tại
-          </label>
+          {statusEditor.canRenderEditor ? (
+            <label htmlFor="task-status-select" className="text-label-sm text-secondary-text">
+              Trạng thái hiện tại
+            </label>
+          ) : (
+            <span className="text-label-sm text-secondary-text">Trạng thái hiện tại</span>
+          )}
           <TaskStatusEditor task={task} editor={statusEditor} isBusy={actions.isSaving} />
         </div>
       </div>
