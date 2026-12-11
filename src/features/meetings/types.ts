@@ -33,6 +33,17 @@ export type CurrentUserSummary = {
   fullName: string;
 };
 
+export type GroupDetailSummary = {
+  id: number;
+  name: string;
+  myRole: MeetingMemberRole;
+};
+
+export type MeetingViewerContext = {
+  currentUserId: number;
+  myRole: MeetingMemberRole;
+};
+
 export type MeetingMemberOption = {
   id: number;
   fullName: string;

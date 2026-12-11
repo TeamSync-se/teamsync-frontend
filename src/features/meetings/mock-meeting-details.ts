@@ -323,6 +323,20 @@ export function registerCreatedMeetingDetail(detail: MeetingDetail): void {
   });
 }
 
+/** Đồng bộ chi tiết cuộc họp sau khi chốt lịch thành công để giữ nhất quán nếu dữ liệu đọc vẫn đang dùng mock. */
+export function syncConfirmedMeetingDetail(detail: MeetingDetail): void {
+  const key = storeKey(detail.groupId, detail.id);
+  const existing = meetingStore.get(key);
+  if (existing) {
+    existing.detail = cloneDetail(detail);
+    return;
+  }
+  meetingStore.set(key, {
+    detail: cloneDetail(detail),
+    votesByUserId: new Map<number, number[]>(),
+  });
+}
+
 /** Lấy bản sao chi tiết cuộc họp từ kho dữ liệu giả. */
 export function getMockMeetingDetail(
   groupId: number,
