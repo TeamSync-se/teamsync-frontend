@@ -2,8 +2,7 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MeetingCardList } from "@/features/meetings/components/meeting-card-list";
@@ -18,10 +17,7 @@ import {
   useGroupMeetings,
 } from "@/features/meetings/hooks";
 import type { MeetingFilterStatus } from "@/features/meetings/types";
-import {
-  clearMeetingAuthCookie,
-  isUnauthorizedApiError,
-} from "@/features/meetings/vote-errors";
+import { isUnauthorizedApiError } from "@/features/meetings/vote-errors";
 import { ApiError } from "@/lib/api-client";
 
 type MeetingsContentProps = {
@@ -30,7 +26,6 @@ type MeetingsContentProps = {
 
 /** Nội dung chính của màn hình 5.1 gồm tiêu đề, bộ lọc và 4 trạng thái dữ liệu. */
 export function MeetingsContent({ groupId }: MeetingsContentProps) {
-  const router = useRouter();
   const [status, setStatus] = useState<MeetingFilterStatus>("ALL");
   const [page, setPage] = useState(0);
 
@@ -38,12 +33,6 @@ export function MeetingsContent({ groupId }: MeetingsContentProps) {
     useGroupMeetings(groupId, { status, page, size: MEETING_LIST_PAGE_SIZE });
 
   const isUnauthorized = isUnauthorizedApiError(error);
-
-  useEffect(() => {
-    if (!isUnauthorized) return;
-    clearMeetingAuthCookie();
-    router.replace("/login");
-  }, [isUnauthorized, router]);
 
   const isOutOfRangePage = Boolean(
     data && data.items.length === 0 && data.totalItems > 0 && page > 0,
@@ -69,7 +58,7 @@ export function MeetingsContent({ groupId }: MeetingsContentProps) {
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-headline-lg text-primary-text">Lịch họp</h1>
-            {data ? (
+            {!isUnauthorized && data ? (
               <Badge tone="neutral">
                 {status === "ALL"
                   ? `${data.totalItems} cuộc họp`
