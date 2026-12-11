@@ -60,7 +60,7 @@ const SEED_ENTRIES: Array<{
       createdAt: "2026-11-26T07:00:00Z",
       updatedAt: "2026-11-26T07:00:00Z",
     },
-    votes: { 2: [101, 102], 3: [102, 103], 4: [101, 102], 5: [102] },
+    votes: { 2: [101, 102], 3: [102, 103], 4: [101, 102], 5: [101, 103] },
   },
   {
     detail: {
@@ -125,6 +125,43 @@ const SEED_ENTRIES: Array<{
       updatedAt: "2026-11-28T01:30:00Z",
     },
     votes: { 4: [121], 5: [121, 122] },
+  },
+  {
+    detail: {
+      id: 13,
+      title: "Họp tổng kết và chuẩn bị demo Milestone 1",
+      description:
+        "Thống nhất kịch bản chạy thử các tính năng bắt buộc và rà soát tài liệu trước buổi chấm.",
+      externalLink: null,
+      status: "VOTING",
+      confirmedSlotId: null,
+      confirmedStartTime: null,
+      confirmedEndTime: null,
+      creator: ALL_USERS[1],
+      isInvited: true,
+      totalInvited: 4,
+      participants: sortUsers([1, 2, 3, 4]),
+      timeSlots: [
+        {
+          id: 131,
+          startTime: "2027-01-16T02:00:00Z",
+          endTime: "2027-01-16T03:00:00Z",
+        },
+        {
+          id: 132,
+          startTime: "2027-01-16T07:00:00Z",
+          endTime: "2027-01-16T08:00:00Z",
+        },
+        {
+          id: 133,
+          startTime: "2027-01-17T02:00:00Z",
+          endTime: "2027-01-17T03:30:00Z",
+        },
+      ],
+      createdAt: "2026-11-29T03:00:00Z",
+      updatedAt: "2026-11-29T03:00:00Z",
+    },
+    votes: {},
   },
   {
     detail: {

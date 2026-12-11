@@ -12,7 +12,7 @@ import type {
 
 type MeetingInfoCardProps = {
   meeting: MeetingDetail;
-  votes: MeetingVotesSummary;
+  votes?: MeetingVotesSummary;
 };
 
 /** Thẻ thông tin tổng quan cuộc họp (bỏ hạn chót bình chọn theo phạm vi Milestone 1). */
@@ -76,9 +76,11 @@ export function MeetingInfoCard({ meeting, votes }: MeetingInfoCardProps) {
             <p className="text-label-sm text-secondary-text">
               Thành viên được mời ({meeting.totalInvited} người)
             </p>
-            <span className="text-label-sm text-secondary-text">
-              Đã bình chọn: {votes.totalVoted}/{meeting.totalInvited}
-            </span>
+            {votes ? (
+              <span className="text-label-sm text-secondary-text">
+                Đã bình chọn: {votes.totalVoted}/{votes.totalInvited}
+              </span>
+            ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
             {meeting.participants.map((participant) => (
