@@ -2,7 +2,8 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MeetingCardList } from "@/features/meetings/components/meeting-card-list";
@@ -17,6 +18,10 @@ import {
   useGroupMeetings,
 } from "@/features/meetings/hooks";
 import type { MeetingFilterStatus } from "@/features/meetings/types";
+import {
+  clearMeetingAuthCookie,
+  isUnauthorizedApiError,
+} from "@/features/meetings/vote-errors";
 import { ApiError } from "@/lib/api-client";
 
 type MeetingsContentProps = {
@@ -25,11 +30,20 @@ type MeetingsContentProps = {
 
 /** Nội dung chính của màn hình 5.1 gồm tiêu đề, bộ lọc và 4 trạng thái dữ liệu. */
 export function MeetingsContent({ groupId }: MeetingsContentProps) {
+  const router = useRouter();
   const [status, setStatus] = useState<MeetingFilterStatus>("ALL");
   const [page, setPage] = useState(0);
 
   const { data, isPending, isFetching, isError, error, refetch } =
     useGroupMeetings(groupId, { status, page, size: MEETING_LIST_PAGE_SIZE });
+
+  const isUnauthorized = isUnauthorizedApiError(error);
+
+  useEffect(() => {
+    if (!isUnauthorized) return;
+    clearMeetingAuthCookie();
+    router.replace("/login");
+  }, [isUnauthorized, router]);
 
   const isOutOfRangePage = Boolean(
     data && data.items.length === 0 && data.totalItems > 0 && page > 0,
@@ -45,7 +59,9 @@ export function MeetingsContent({ groupId }: MeetingsContentProps) {
     error instanceof ApiError
       ? error.message
       : "Đã có lỗi xảy ra. Vui lòng thử lại.";
-  const isNotFound = error instanceof ApiError && error.code === "NOT_FOUND";
+  const isNotFound =
+    error instanceof ApiError &&
+    (error.status === 404 || error.code === "NOT_FOUND");
 
   return (
     <div className="flex flex-col gap-6">
@@ -59,7 +75,7 @@ export function MeetingsContent({ groupId }: MeetingsContentProps) {
                   ? `${data.totalItems} cuộc họp`
                   : `${data.totalItems} phù hợp`}
               </Badge>
-            ) : !isError ? (
+            ) : !isError || isUnauthorized ? (
               <span
                 aria-hidden="true"
                 className="inline-block h-5.5 w-20 animate-pulse rounded-md border border-border bg-surface-container-low"
@@ -81,7 +97,7 @@ export function MeetingsContent({ groupId }: MeetingsContentProps) {
 
       <MeetingFilterTabs value={status} onChange={handleStatusChange} />
 
-      {isPending ? (
+      {isPending || isUnauthorized ? (
         <MeetingListSkeleton />
       ) : isError ? (
         <MeetingListError
