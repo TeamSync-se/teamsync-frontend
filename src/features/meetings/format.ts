@@ -161,6 +161,26 @@ export function parseSafeExternalLink(
   }
 }
 
+/** Kiểm tra khung giờ đã kết thúc tại thời điểm `nowMs` hay chưa (`endTime <= hiện tại`). */
+export function isTimeSlotExpired(endTimeIso: string, nowMs: number): boolean {
+  const endMs = Date.parse(endTimeIso);
+  if (Number.isNaN(endMs)) return false;
+  return endMs <= nowMs;
+}
+
+/** Kiểm tra dữ liệu nhập `externalLink`: cho phép rỗng, hoặc URL `http://`/`https://` hợp lệ tối đa 500 ký tự. */
+export function validateExternalMeetingLink(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (trimmed === "") return null;
+  if (trimmed.length > 500) {
+    return "Liên kết họp trực tuyến tối đa 500 ký tự";
+  }
+  if (!isValidExternalMeetingUrl(trimmed)) {
+    return "Liên kết họp trực tuyến phải là URL bắt đầu bằng http:// hoặc https://";
+  }
+  return null;
+}
+
 /** Kiểm tra URL liên kết họp trực tuyến (`http://` hoặc `https://`, có host, không khoảng trắng, tối đa 500 ký tự). */
 export function isValidExternalMeetingUrl(rawUrl: string): boolean {
   const trimmed = rawUrl.trim();

@@ -16,6 +16,7 @@ type MeetingVoteResultsSectionProps = {
   isFetching: boolean;
   error: unknown;
   onRetry: () => void;
+  hideSuggestionsCard?: boolean;
 };
 
 /** Điều phối khối kết quả & gợi ý khung giờ (màn hình 5.4) với đủ trạng thái tải, lỗi, rỗng và có dữ liệu. */
@@ -26,6 +27,7 @@ export function MeetingVoteResultsSection({
   isFetching,
   error,
   onRetry,
+  hideSuggestionsCard = false,
 }: MeetingVoteResultsSectionProps) {
   if (isLoading && !votes) {
     return <MeetingVoteResultsSkeleton />;
@@ -77,10 +79,12 @@ export function MeetingVoteResultsSection({
       ) : null}
 
       <MeetingVoteMatrix votes={votes} confirmedSlotId={confirmedSlotId} />
-      <MeetingVoteSuggestionsCard
-        votes={votes}
-        confirmedSlotId={confirmedSlotId}
-      />
+      {!hideSuggestionsCard ? (
+        <MeetingVoteSuggestionsCard
+          votes={votes}
+          confirmedSlotId={confirmedSlotId}
+        />
+      ) : null}
     </div>
   );
 }
