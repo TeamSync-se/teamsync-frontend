@@ -9,7 +9,7 @@ type MeetingDetailViewProps = {
   rawMeetingId: string;
 };
 
-/** Giao diện khung trang màn hình 5.3 Chi tiết cuộc họp và bình chọn khung giờ. */
+/** Giao diện khung trang màn hình 5.3 & 5.4 Chi tiết cuộc họp, bình chọn và kết quả khung giờ. */
 export function MeetingDetailView({
   rawGroupId,
   rawMeetingId,
@@ -19,7 +19,7 @@ export function MeetingDetailView({
 
   if (groupId === null || meetingId === null) {
     return (
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 pb-8">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 pb-8">
         {groupId !== null ? (
           <Link
             href={`/groups/${groupId}/meetings`}
@@ -46,7 +46,7 @@ export function MeetingDetailView({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 pb-8">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 pb-8">
       <Link
         href={`/groups/${groupId}/meetings`}
         className="inline-flex w-fit items-center gap-1.5 text-label-md text-secondary-text transition-colors hover:text-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container/30"

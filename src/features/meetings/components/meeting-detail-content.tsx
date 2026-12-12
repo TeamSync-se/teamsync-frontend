@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { MeetingDetailSkeleton } from "@/features/meetings/components/meeting-detail-skeleton";
 import { MeetingInfoCard } from "@/features/meetings/components/meeting-info-card";
 import { MeetingListError } from "@/features/meetings/components/meeting-list-error";
+import { MeetingVoteResultsSection } from "@/features/meetings/components/meeting-vote-results-section";
 import { MeetingVoteSection } from "@/features/meetings/components/meeting-vote-section";
 import {
   useMeetingDetail,
@@ -21,7 +22,7 @@ type MeetingDetailContentProps = {
   meetingId: number;
 };
 
-/** Điều phối tải song song chi tiết cuộc họp và dữ liệu bình chọn cho màn hình 5.3. */
+/** Điều phối tải song song chi tiết cuộc họp và tổng hợp bình chọn cho màn hình 5.3 & 5.4. */
 export function MeetingDetailContent({
   groupId,
   meetingId,
@@ -49,11 +50,8 @@ export function MeetingDetailContent({
     return <MeetingDetailSkeleton />;
   }
 
-  if (
-    (!detailQuery.data || !votesQuery.data) &&
-    (detailQuery.isError || votesQuery.isError)
-  ) {
-    const activeError = detailQuery.error ?? votesQuery.error;
+  if (detailQuery.isError && !detailQuery.data) {
+    const activeError = detailQuery.error;
     const isNotFound =
       activeError instanceof ApiError &&
       (activeError.status === 404 || activeError.code === "NOT_FOUND");
@@ -79,21 +77,32 @@ export function MeetingDetailContent({
 
   if (
     detailQuery.isPending ||
-    votesQuery.isPending ||
     !detailQuery.data ||
-    !votesQuery.data
+    (votesQuery.isPending && !votesQuery.data && !votesQuery.isError)
   ) {
     return <MeetingDetailSkeleton />;
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <MeetingInfoCard meeting={detailQuery.data} votes={votesQuery.data} />
-      <MeetingVoteSection
-        groupId={groupId}
-        meeting={detailQuery.data}
+      {votesQuery.data ? (
+        <MeetingVoteSection
+          groupId={groupId}
+          meeting={detailQuery.data}
+          votes={votesQuery.data}
+          onRefresh={refetchAll}
+        />
+      ) : null}
+      <MeetingVoteResultsSection
         votes={votesQuery.data}
-        onRefresh={refetchAll}
+        confirmedSlotId={detailQuery.data.confirmedSlotId}
+        isLoading={votesQuery.isPending}
+        isFetching={votesQuery.isFetching}
+        error={votesQuery.isError ? votesQuery.error : null}
+        onRetry={() => {
+          void votesQuery.refetch();
+        }}
       />
     </div>
   );
