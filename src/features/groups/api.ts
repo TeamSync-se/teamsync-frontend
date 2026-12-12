@@ -3,6 +3,9 @@ import type {
   CreateGroupInput,
   Group,
   GroupMember,
+  InviteMemberInput,
+  ReceivedInvitation,
+  SentInvitation,
   UpdateGroupInput,
 } from "./types";
 
@@ -50,5 +53,38 @@ export function transferLeader(
       method: "PATCH",
       body: { role: "LEADER" },
     },
+  );
+}
+
+export function inviteMember(
+  groupId: string,
+  input: InviteMemberInput,
+): Promise<SentInvitation> {
+  return apiFetch<SentInvitation>(
+    `/api/groups/${encodeURIComponent(groupId)}/invitations`,
+    {
+      method: "POST",
+      body: input,
+    },
+  );
+}
+
+export function getMyInvitations(
+  signal?: AbortSignal,
+): Promise<ReceivedInvitation[]> {
+  return apiFetch<ReceivedInvitation[]>("/api/invitations", { signal });
+}
+
+export function acceptInvitation(invitationId: number): Promise<Group> {
+  return apiFetch<Group>(
+    `/api/invitations/${encodeURIComponent(invitationId)}/accept`,
+    { method: "POST" },
+  );
+}
+
+export function declineInvitation(invitationId: number): Promise<void> {
+  return apiFetch<void>(
+    `/api/invitations/${encodeURIComponent(invitationId)}/decline`,
+    { method: "POST" },
   );
 }

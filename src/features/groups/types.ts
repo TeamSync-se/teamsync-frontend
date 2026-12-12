@@ -29,3 +29,29 @@ export type GroupMember = {
   role: GroupRole;
   joinedAt: string;
 };
+
+export type InviteMemberInput = {
+  email: string;
+};
+
+export type SentInvitation = {
+  id: number;
+  groupId: number;
+  inviteeEmail: string;
+  status: "PENDING";
+  sentAt: string;
+};
+
+export type ReceivedInvitation = {
+  id: number;
+  group: {
+    id: number;
+    name: string;
+    description: string | null;
+  };
+  inviter: {
+    id: number;
+    fullName: string;
+  };
+  sentAt: string;
+};
