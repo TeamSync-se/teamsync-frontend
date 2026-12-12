@@ -1,13 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getCurrentUser, updateCurrentUser } from "./api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CURRENT_USER_QUERY_KEY, useCurrentUser } from "@/lib/current-user";
+import { updateCurrentUser } from "./api";
 import type { UpdateProfileInput } from "./types";
 
-export function useCurrentUser() {
-  return useQuery({
-    queryKey: ["current-user"],
-    queryFn: ({ signal }) => getCurrentUser(signal),
-  });
-}
+export { useCurrentUser };
 
 export function useUpdateCurrentUser() {
   const queryClient = useQueryClient();
@@ -15,7 +11,7 @@ export function useUpdateCurrentUser() {
   return useMutation({
     mutationFn: (input: UpdateProfileInput) => updateCurrentUser(input),
     onSuccess: (user) => {
-      queryClient.setQueryData(["current-user"], user);
+      queryClient.setQueryData(CURRENT_USER_QUERY_KEY, user);
     },
   });
 }

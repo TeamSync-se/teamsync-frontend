@@ -3,16 +3,17 @@
 import { Button } from "@/components/ui/button";
 import { TaskAssigneeFeedback } from "@/features/tasks/components/task-assignee-feedback";
 import type { TaskDetail } from "@/features/tasks/types";
-import { useReassignTaskEditor } from "@/features/tasks/use-reassign-task-editor";
+import type { ReassignTaskEditorState } from "@/features/tasks/use-reassign-task-editor";
 import { errorMessage } from "@/lib/form-errors";
 
 type TaskAssigneeEditorProps = {
   task: TaskDetail;
+  editor: ReassignTaskEditorState;
+  isBusy: boolean;
 };
 
 /** Khu vực phân công lại người phụ trách trên màn hình chi tiết nhiệm vụ 6.2 (chỉ dành cho `LEADER`). */
-export function TaskAssigneeEditor({ task }: TaskAssigneeEditorProps) {
-  const editor = useReassignTaskEditor(task);
+export function TaskAssigneeEditor({ task, editor, isBusy }: TaskAssigneeEditorProps) {
   const syncRole = () => void editor.handleSyncRole();
   const refreshDetail = () => void editor.handleRefreshDetail();
 
@@ -51,9 +52,7 @@ export function TaskAssigneeEditor({ task }: TaskAssigneeEditorProps) {
 
   const fieldError = editor.errorState?.fieldError ?? null;
   const showReloadMembers =
-    editor.members.isError ||
-    editor.needsMemberReload ||
-    editor.isReloadingMembers;
+    editor.members.isError || editor.needsMemberReload || editor.isReloadingMembers;
 
   return (
     <div className="mt-2 flex min-w-0 flex-col gap-2 border-t border-border pt-2.5">
@@ -68,7 +67,7 @@ export function TaskAssigneeEditor({ task }: TaskAssigneeEditorProps) {
       <select
         id="task-next-assignee"
         value={String(editor.selected.id)}
-        disabled={editor.pending || editor.blocked || !editor.membersReady}
+        disabled={isBusy || editor.pending || editor.blocked || !editor.membersReady}
         aria-invalid={fieldError ? true : undefined}
         aria-describedby={fieldError ? "task-reassign-error" : undefined}
         onChange={(event) => editor.handleSelectChange(event.target.value)}
@@ -110,7 +109,7 @@ export function TaskAssigneeEditor({ task }: TaskAssigneeEditorProps) {
       {showReloadMembers && (
         <Button
           variant="secondary"
-          disabled={editor.pending || editor.members.isFetching}
+          disabled={isBusy || editor.pending || editor.members.isFetching}
           className="w-fit"
           onClick={() => void editor.handleReloadMembers()}
         >
@@ -126,21 +125,10 @@ export function TaskAssigneeEditor({ task }: TaskAssigneeEditorProps) {
         isRefreshingDetail={editor.isRefreshingDetail}
         generalError={editor.errorState?.generalError ?? null}
         savedNotice={editor.savedNotice}
+        listRefreshError={editor.listRefreshError}
         onSyncRole={syncRole}
         onRefreshDetail={refreshDetail}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="secondary"
-          disabled={!editor.changed || editor.pending || editor.blocked}
-          onClick={editor.handleReset}
-        >
-          Đặt lại
-        </Button>
-        <Button disabled={!editor.canSave} onClick={() => void editor.handleSave()}>
-          {editor.pending ? "Đang lưu..." : "Lưu phân công"}
-        </Button>
-      </div>
     </div>
   );
 }

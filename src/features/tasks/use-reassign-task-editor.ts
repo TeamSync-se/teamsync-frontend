@@ -24,6 +24,14 @@ import type { TaskDetail, TaskMemberOption } from "@/features/tasks/types";
 const REVOKED_ASSIGN_MESSAGE =
   "Bạn không còn quyền phân công nhiệm vụ trong nhóm này.";
 
+export type TaskSectionSaveOutcome =
+  | "saved"
+  | "saved-unchanged"
+  | "unchanged"
+  | "failed"
+  | "not-found"
+  | "unauthorized";
+
 /** Quản lý quyền nhóm, danh sách thành viên, lựa chọn nháp và gửi PATCH phân công lại (FE #18). */
 export function useReassignTaskEditor(task: TaskDetail) {
   const queryClient = useQueryClient();
@@ -45,6 +53,7 @@ export function useReassignTaskEditor(task: TaskDetail) {
     null,
   );
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [listRefreshError, setListRefreshError] = useState<string | null>(null);
   const [revokedNotice, setRevokedNotice] = useState<string | null>(null);
   const [localForbiddenAt, setLocalForbiddenAt] = useState<number | null>(null);
 
@@ -84,6 +93,11 @@ export function useReassignTaskEditor(task: TaskDetail) {
   const deniedKind = errorState?.deniedKind ?? null;
   const blocked = deniedKind !== null || roleBlockedBy403;
   const changed = selected.id !== task.assignee.id;
+  const canReset =
+    canRenderEditor &&
+    !blocked &&
+    !pending &&
+    (changed || Boolean(errorState?.fieldError));
   const canSave =
     membersReady &&
     isSelectedInOptions &&
@@ -94,17 +108,24 @@ export function useReassignTaskEditor(task: TaskDetail) {
 
   const handleSelectChange = (rawId: string) => {
     const chosen = options.find((item) => String(item.id) === rawId);
-    if (!chosen) return;
+    if (!chosen || blocked) return;
     setSavedNotice(null);
+    setListRefreshError(null);
     setErrorState(null);
     setNeedsMemberReload(false);
     setDraft(chosen.id === task.assignee.id ? null : chosen);
   };
 
   const handleReset = () => {
+    if (blocked || pending) return;
     setDraft(null);
     setErrorState(null);
     setNeedsMemberReload(false);
+    setSavedNotice(null);
+    setListRefreshError(null);
+  };
+
+  const clearSavedNotice = () => {
     setSavedNotice(null);
   };
 
@@ -165,13 +186,14 @@ export function useReassignTaskEditor(task: TaskDetail) {
     }
   };
 
-  const handleSave = async () => {
-    if (submittingRef.current || !canSave) return;
+  const handleSave = async (): Promise<TaskSectionSaveOutcome> => {
+    if (submittingRef.current || !canSave) return "unchanged";
     const targetGroupId = task.groupId;
     const targetTaskId = task.id;
     const targetDetailKey = taskKeys.detail(targetGroupId, targetTaskId);
     const attemptedId = selected.id;
     setSavedNotice(null);
+    setListRefreshError(null);
     setErrorState(null);
     submittingRef.current = true;
     try {
@@ -193,19 +215,29 @@ export function useReassignTaskEditor(task: TaskDetail) {
           : saved,
       );
       if (didChange) {
-        void queryClient.invalidateQueries({
-          queryKey: taskKeys.lists(targetGroupId),
-        });
+        void queryClient
+          .invalidateQueries(
+            { queryKey: taskKeys.lists(targetGroupId) },
+            { throwOnError: true },
+          )
+          .catch(() => {
+            if (mountedRef.current) {
+              setListRefreshError(
+                "Đã lưu người phụ trách, nhưng chưa làm mới được danh sách nhiệm vụ.",
+              );
+            }
+          });
       }
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) return "saved";
       setDraft(null);
       setNeedsMemberReload(false);
       setInvalidIds((prev) => prev.filter((id) => id !== saved.assignee.id));
       setSavedNotice(didChange ? "Đã cập nhật người phụ trách." : null);
+      return didChange ? "saved" : "saved-unchanged";
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) return "failed";
       const resolved = resolveReassignTaskError(error);
-      if (resolved.unauthorized) return;
+      if (resolved.unauthorized) return "unauthorized";
       setErrorState(resolved);
       if (resolved.deniedKind === "forbidden") {
         markGroupReassignForbidden(targetGroupId, groupQuery.dataUpdatedAt);
@@ -217,6 +249,7 @@ export function useReassignTaskEditor(task: TaskDetail) {
           prev.includes(attemptedId) ? prev : [...prev, attemptedId],
         );
       }
+      return resolved.deniedKind === "not-found" ? "not-found" : "failed";
     } finally {
       submittingRef.current = false;
     }
@@ -229,6 +262,18 @@ export function useReassignTaskEditor(task: TaskDetail) {
       if (!mountedRef.current) return;
       const latest = queryClient.getQueryData<TaskDetail>(detailKey);
       if (latest && draft && latest.assignee.id === draft.id) {
+        void queryClient
+          .invalidateQueries(
+            { queryKey: taskKeys.lists(task.groupId) },
+            { throwOnError: true },
+          )
+          .catch(() => {
+            if (mountedRef.current) {
+              setListRefreshError(
+                "Đã lưu người phụ trách, nhưng chưa làm mới được danh sách nhiệm vụ.",
+              );
+            }
+          });
         setDraft(null);
         setErrorState(null);
         setSavedNotice("Đã cập nhật người phụ trách.");
@@ -258,15 +303,20 @@ export function useReassignTaskEditor(task: TaskDetail) {
     pending,
     blocked,
     changed,
+    canReset,
     canSave,
     deniedKind,
     errorState,
     savedNotice,
+    listRefreshError,
     handleSelectChange,
     handleReset,
+    clearSavedNotice,
     handleReloadMembers,
     handleSyncRole,
     handleSave,
     handleRefreshDetail,
   };
 }
+
+export type ReassignTaskEditorState = ReturnType<typeof useReassignTaskEditor>;
