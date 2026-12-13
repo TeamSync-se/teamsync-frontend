@@ -89,6 +89,26 @@ const MOCK_MEETINGS: MockMeetingEntry[] = [
   },
   {
     summary: {
+      id: 13,
+      title: "Họp tổng kết và chuẩn bị demo Milestone 1",
+      description:
+        "Thống nhất kịch bản chạy thử các tính năng bắt buộc và rà soát tài liệu trước buổi chấm.",
+      status: "VOTING",
+      externalLink: null,
+      confirmedStartTime: null,
+      confirmedEndTime: null,
+      creator: { id: 1, fullName: "Nguyễn Minh Tuấn" },
+      totalInvited: 4,
+      totalVoted: 0,
+      hasMyVote: false,
+      slotCount: 3,
+      isInvited: true,
+      createdAt: "2026-11-29T03:00:00Z",
+    },
+    earliestSlotStartTime: "2027-01-16T02:00:00Z",
+  },
+  {
+    summary: {
       id: 8,
       title: "Họp phân chia nhiệm vụ",
       description:
@@ -354,7 +374,7 @@ export async function getMeetingVotes(
   meetingId: number,
   options: { signal?: AbortSignal } = {},
 ): Promise<MeetingVotesSummary> {
-  // TODO(#23): nối API thật GET /api/groups/{groupId}/meetings/{meetingId}/votes (TeamSync-se/teamwork-backend#29) qua apiFetch
+  // TODO(#24): nối API thật GET /api/groups/{groupId}/meetings/{meetingId}/votes (TeamSync-se/teamwork-backend#29) qua apiFetch (tạm giữ mock vì BE #31 chưa merge, tránh lệch ID 404)
   await waitWithSignal(200, options.signal);
 
   if (groupId === 999 || meetingId === 999) {

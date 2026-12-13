@@ -86,3 +86,8 @@ export type CreateTaskRequest = {
 export type ReassignTaskRequest = {
   assigneeId: number;
 };
+
+/** Payload cập nhật trạng thái nhiệm vụ gửi lên `PATCH /api/groups/{groupId}/tasks/{taskId}/status` (`docs/api/tasks.md` mục 8, BE #22). */
+export type UpdateTaskStatusRequest = {
+  status: TaskStatus;
+};

@@ -10,6 +10,7 @@ import type {
   TaskListQuery,
   TaskMemberOption,
   TaskSummary,
+  UpdateTaskStatusRequest,
 } from "@/features/tasks/types";
 
 type ApiCallOptions = {
@@ -104,4 +105,16 @@ export function reassignTask(
       body,
     },
   );
+}
+
+/** Cập nhật trạng thái nhiệm vụ qua `PATCH /api/groups/{groupId}/tasks/{taskId}/status` (BE #22). */
+export function updateTaskStatus(
+  groupId: number,
+  taskId: number,
+  body: UpdateTaskStatusRequest,
+): Promise<TaskDetail> {
+  return apiFetch<TaskDetail>(`/api/groups/${groupId}/tasks/${taskId}/status`, {
+    method: "PATCH",
+    body: { status: body.status },
+  });
 }
