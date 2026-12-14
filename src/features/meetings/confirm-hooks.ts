@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { resolveConfirmMeetingError } from "@/features/meetings/confirm-errors";
 import {
   isTimeSlotExpired,
@@ -110,6 +110,7 @@ export function useConfirmMeetingForm({
 }: UseConfirmMeetingFormParams) {
   const router = useRouter();
   const confirmMutation = useConfirmMeeting(groupId, meeting.id);
+  const submittingRef = useRef(false);
   const [selectedSlotId, setSelectedSlotId] = useState<number | null>(null);
   const [draftExternalLink, setDraftExternalLink] = useState<string | null>(
     null,
@@ -160,7 +161,7 @@ export function useConfirmMeetingForm({
   };
 
   const submitConfirm = async () => {
-    if (confirmMutation.isPending) return;
+    if (submittingRef.current || confirmMutation.isPending) return;
 
     const currentNow = Date.now();
     setNowMs(currentNow);
@@ -193,6 +194,7 @@ export function useConfirmMeetingForm({
 
     if (hasClientError || !chosenSlot) return;
 
+    submittingRef.current = true;
     try {
       const confirmed = await confirmMutation.mutateAsync(
         buildConfirmMeetingInput(
@@ -223,6 +225,8 @@ export function useConfirmMeetingForm({
       if (resolved.shouldRefetch) {
         onRefresh();
       }
+    } finally {
+      submittingRef.current = false;
     }
   };
 

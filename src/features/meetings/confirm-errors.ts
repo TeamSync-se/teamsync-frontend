@@ -108,6 +108,14 @@ export function resolveConfirmMeetingError(
     };
   }
 
+  if (error.code === "NOT_FOUND" || error.status === 404) {
+    return {
+      ...EMPTY_ERROR,
+      formError: error.message,
+      shouldRefetch: true,
+    };
+  }
+
   return {
     ...EMPTY_ERROR,
     formError: error.message,

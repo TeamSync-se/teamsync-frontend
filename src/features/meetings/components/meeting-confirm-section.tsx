@@ -1,10 +1,9 @@
 "use client";
 
-import { CalendarCheck2, Info, SlidersHorizontal } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Info, SlidersHorizontal } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { MeetingConfirmActions } from "@/features/meetings/components/meeting-confirm-actions";
+import { MeetingConfirmLinkField } from "@/features/meetings/components/meeting-confirm-link-field";
 import { MeetingConfirmSlotCard } from "@/features/meetings/components/meeting-confirm-slot-card";
 import {
   buildConfirmAdvisoryNotice,
@@ -119,23 +118,12 @@ export function MeetingConfirmSection({
           </p>
         ) : null}
 
-        <div className="rounded-lg border border-border bg-background p-4">
-          <Input
-            id="confirm-external-link"
-            type="text"
-            inputMode="url"
-            label="Liên kết phòng họp trực tuyến (Google Meet, Zoom, Microsoft Teams...)"
-            placeholder="https://meet.google.com/cnpm-progress-sync"
-            value={form.externalLink}
-            disabled={form.isPending}
-            error={form.externalLinkError ?? undefined}
-            onChange={(event) => form.changeExternalLink(event.target.value)}
-          />
-          <p className="mt-1.5 text-label-sm text-secondary-text">
-            Giữ nguyên nếu không thay đổi, nhập URL mới để cập nhật hoặc xóa
-            trắng để bỏ liên kết phòng họp.
-          </p>
-        </div>
+        <MeetingConfirmLinkField
+          value={form.externalLink}
+          disabled={form.isPending}
+          error={form.externalLinkError}
+          onChange={form.changeExternalLink}
+        />
 
         {form.formError ? (
           <div
@@ -146,22 +134,11 @@ export function MeetingConfirmSection({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
-          <Link
-            href={`/groups/${groupId}/meetings`}
-            className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-surface px-4 text-label-md text-primary-text transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container/30"
-          >
-            Quay lại Lịch họp
-          </Link>
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={form.isPending || !form.hasSelectableSlot}
-          >
-            <CalendarCheck2 className="size-4 shrink-0" aria-hidden="true" />
-            {form.isPending ? "Đang chốt lịch..." : "Chốt lịch họp"}
-          </Button>
-        </div>
+        <MeetingConfirmActions
+          groupId={groupId}
+          isPending={form.isPending}
+          hasSelectableSlot={form.hasSelectableSlot}
+        />
       </form>
     </Card>
   );

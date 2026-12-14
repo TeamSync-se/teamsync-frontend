@@ -1,14 +1,8 @@
 "use client";
 
 import { Award, Clock } from "lucide-react";
-import {
-  calculateConsensusPercent,
-  formatProposedSlot,
-} from "@/features/meetings/format";
-import type {
-  MeetingTimeSlot,
-  TimeSlotVoteSummary,
-} from "@/features/meetings/types";
+import { calculateConsensusPercent, formatProposedSlot } from "@/features/meetings/format";
+import type { MeetingTimeSlot, TimeSlotVoteSummary } from "@/features/meetings/types";
 
 type MeetingConfirmSlotCardProps = {
   slot: MeetingTimeSlot;
