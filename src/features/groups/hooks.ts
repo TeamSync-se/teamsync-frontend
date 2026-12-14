@@ -1,16 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api-client";
 import {
+  acceptInvitation,
   createGroup,
+  declineInvitation,
   getGroup,
   getGroupMembers,
   getMyGroups,
+  getMyInvitations,
+  inviteMember,
   transferLeader,
   updateGroup,
 } from "./api";
-import type { UpdateGroupInput } from "./types";
+import type {
+  InviteMemberInput,
+  ReceivedInvitation,
+  UpdateGroupInput,
+} from "./types";
 
 const GROUPS_KEY = ["groups"] as const;
+const INVITATIONS_KEY = ["invitations"] as const;
 
 export function groupKey(groupId: string) {
   return ["groups", groupId] as const;
@@ -92,5 +101,60 @@ export function useTransferLeader(groupId: string) {
       queryClient.invalidateQueries({ queryKey: GROUPS_KEY, exact: true });
     },
     onError: (error) => handleGroupMutationError(error, queryClient, groupId),
+  });
+}
+
+export function useInviteMember(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: InviteMemberInput) => inviteMember(groupId, input),
+    onError: (error) => handleGroupMutationError(error, queryClient, groupId),
+  });
+}
+
+export function useMyInvitations() {
+  return useQuery({
+    queryKey: INVITATIONS_KEY,
+    queryFn: ({ signal }) => getMyInvitations(signal),
+  });
+}
+
+function invalidateInvitationsOnStaleError(
+  error: Error,
+  queryClient: ReturnType<typeof useQueryClient>,
+) {
+  if (
+    error instanceof ApiError &&
+    (error.status === 404 || error.status === 409)
+  ) {
+    queryClient.invalidateQueries({ queryKey: INVITATIONS_KEY });
+  }
+}
+
+export function useAcceptInvitation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (invitationId: number) => acceptInvitation(invitationId),
+    onSuccess: (group) => {
+      queryClient.setQueryData(groupKey(String(group.id)), group);
+      queryClient.invalidateQueries({ queryKey: GROUPS_KEY, exact: true });
+      queryClient.invalidateQueries({ queryKey: INVITATIONS_KEY });
+    },
+    onError: (error) => invalidateInvitationsOnStaleError(error, queryClient),
+  });
+}
+
+export function useDeclineInvitation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (invitationId: number) => declineInvitation(invitationId),
+    onSuccess: (_data, invitationId) => {
+      queryClient.setQueryData<ReceivedInvitation[]>(
+        INVITATIONS_KEY,
+        (old) => old?.filter((item) => item.id !== invitationId),
+      );
+      queryClient.invalidateQueries({ queryKey: INVITATIONS_KEY });
+    },
+    onError: (error) => invalidateInvitationsOnStaleError(error, queryClient),
   });
 }
