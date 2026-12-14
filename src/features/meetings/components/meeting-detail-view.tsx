@@ -9,7 +9,7 @@ type MeetingDetailViewProps = {
   rawMeetingId: string;
 };
 
-/** Giao diện khung trang màn hình 5.3 & 5.4 Chi tiết cuộc họp, bình chọn và kết quả khung giờ. */
+/** Giao diện khung trang màn hình 5.3, 5.4 & 5.5 Chi tiết cuộc họp, bình chọn, chốt lịch và kết quả. */
 export function MeetingDetailView({
   rawGroupId,
   rawMeetingId,

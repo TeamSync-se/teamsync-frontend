@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import {
+  confirmMeeting,
   createMeeting,
   getGroupMeetings,
   getMeetingDetail,
   getMeetingMemberOptions,
+  getMeetingViewerContext,
   getMeetingVotes,
   submitMeetingVotes,
 } from "@/features/meetings/api";
@@ -28,7 +30,9 @@ import {
   resolveSubmitVotesError,
 } from "@/features/meetings/vote-errors";
 import type {
+  ConfirmMeetingInput,
   CreateMeetingInput,
+  MeetingDetail,
   MeetingFilterStatus,
   MeetingVotesSummary,
   SubmitVotesInput,
@@ -54,6 +58,8 @@ export const meetingKeys = {
     ] as const,
   members: (groupId: number | null) =>
     [...meetingKeys.all, "members", groupId] as const,
+  viewerContext: (groupId: number | null) =>
+    [...meetingKeys.all, "viewer-context", groupId] as const,
   detail: (groupId: number | null, meetingId: number | null) =>
     [...meetingKeys.all, "detail", groupId, meetingId] as const,
   votes: (groupId: number | null, meetingId: number | null) =>
@@ -96,6 +102,20 @@ export function useMeetingMemberOptions(groupId: number | null) {
         throw new Error("Mã nhóm không hợp lệ.");
       }
       return getMeetingMemberOptions(groupId, { signal });
+    },
+    enabled: groupId !== null,
+  });
+}
+
+/** Lấy thông tin người dùng hiện tại và vai trò trong nhóm cho màn hình chi tiết cuộc họp. */
+export function useMeetingViewerContext(groupId: number | null) {
+  return useQuery({
+    queryKey: meetingKeys.viewerContext(groupId),
+    queryFn: ({ signal }) => {
+      if (groupId === null) {
+        throw new Error("Mã nhóm không hợp lệ.");
+      }
+      return getMeetingViewerContext(groupId, { signal });
     },
     enabled: groupId !== null,
   });
@@ -164,6 +184,35 @@ export function useSubmitMeetingVotes(groupId: number, meetingId: number) {
         queryKey: meetingKeys.votes(groupId, meetingId),
       });
       void queryClient.invalidateQueries({ queryKey: meetingKeys.all });
+    },
+  });
+}
+
+/** Chốt lịch họp chính thức và cập nhật cache chi tiết, bình chọn, danh sách cuộc họp. */
+export function useConfirmMeeting(groupId: number, meetingId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: ConfirmMeetingInput) =>
+      confirmMeeting(groupId, meetingId, input),
+    onSuccess: (confirmed) => {
+      queryClient.setQueryData<MeetingDetail>(
+        meetingKeys.detail(groupId, meetingId),
+        confirmed,
+      );
+      queryClient.setQueryData<MeetingVotesSummary>(
+        meetingKeys.votes(groupId, meetingId),
+        (prev) => (prev ? { ...prev, status: confirmed.status } : prev),
+      );
+      void queryClient.invalidateQueries({
+        queryKey: meetingKeys.detail(groupId, meetingId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: meetingKeys.votes(groupId, meetingId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: [...meetingKeys.all, "list"],
+      });
     },
   });
 }
