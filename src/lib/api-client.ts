@@ -34,7 +34,10 @@ export class ApiError extends Error {
 
 type ApiRequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-  /** Được gửi dạng JSON. */
+  /**
+   * Được gửi dạng JSON. Riêng `FormData` (tải tệp lên) được gửi nguyên vẹn để trình duyệt
+   * tự đặt `Content-Type: multipart/form-data` kèm boundary.
+   */
   body?: unknown;
   /** Thêm vào query string; giá trị `undefined` bị bỏ qua. */
   query?: Record<string, string | number | boolean | undefined>;
@@ -134,6 +137,7 @@ export async function apiFetch<T>(
   { method = "GET", body, query, signal, auth = true }: ApiRequestOptions = {},
 ): Promise<T> {
   const token = auth ? getAccessToken() : null;
+  const isJsonBody = body !== undefined && !(body instanceof FormData);
   let response: Response;
   try {
     response = await fetch(buildUrl(path, query), {
@@ -141,10 +145,10 @@ export async function apiFetch<T>(
       signal,
       headers: {
         Accept: "application/json",
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(isJsonBody ? { "Content-Type": "application/json" } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body instanceof FormData ? body : isJsonBody ? JSON.stringify(body) : undefined,
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;

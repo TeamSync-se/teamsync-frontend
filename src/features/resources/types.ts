@@ -27,3 +27,15 @@ export type ResourceListQuery = {
   size: number;
   q?: string;
 };
+
+/** Dữ liệu gửi lên ở màn 4.2: một tệp và mô tả tùy chọn. */
+export type UploadResourceInput = {
+  file: File;
+  description: string;
+};
+
+/** Phần thông tin nhóm màn 4.2 cần (`GET /api/groups/{groupId}`). */
+export type ResourceGroup = {
+  id: number;
+  name: string;
+};

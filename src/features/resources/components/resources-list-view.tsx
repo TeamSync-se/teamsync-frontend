@@ -16,6 +16,7 @@ import {
   ResourcesListSkeleton,
   ResourcesRefetchError,
 } from "./resources-states";
+import { UploadResourceAction, type UploadNotice } from "./upload-resource-action";
 
 const PAGE_CLASSES = "mx-auto flex w-full max-w-6xl flex-col gap-5";
 
@@ -51,6 +52,7 @@ function ResourcesListContent({
   });
   const currentUserQuery = useCurrentUser();
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [uploadNotice, setUploadNotice] = useState<UploadNotice | null>(null);
 
   const { error, data: pageData } = resourcesQuery;
   // Danh sách chỉ trả 404 khi nhóm không còn hoặc người dùng không còn là thành viên.
@@ -65,11 +67,18 @@ function ResourcesListContent({
 
   return (
     <div className={PAGE_CLASSES}>
-      <div className="flex flex-col gap-1">
-        <h1 className="text-headline-lg text-primary-text">Tài nguyên</h1>
-        <p className="text-body-md text-secondary-text">
-          Quản lý và truy cập các tệp tài liệu, tài nguyên dùng chung của nhóm.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-headline-lg text-primary-text">Tài nguyên</h1>
+          <p className="text-body-md text-secondary-text">
+            Quản lý và truy cập các tệp tài liệu, tài nguyên dùng chung của nhóm.
+          </p>
+        </div>
+        <UploadResourceAction
+          groupId={groupId}
+          onNotice={setUploadNotice}
+          onUploaded={() => search.changeSearch("")}
+        />
       </div>
       <ResourceSearchBar
         value={search.searchInput}
@@ -84,6 +93,19 @@ function ResourcesListContent({
           isRetrying={resourcesQuery.isFetching}
           onRetry={() => void resourcesQuery.refetch()}
         />
+      )}
+      {uploadNotice?.tone === "success" && (
+        <p
+          role="status"
+          className="rounded-md border border-primary-fixed-dim bg-primary-subtle p-3 wrap-anywhere text-primary-container"
+        >
+          {uploadNotice.message}
+        </p>
+      )}
+      {uploadNotice?.tone === "error" && (
+        <p role="alert" className="rounded-md bg-error-container p-3 text-on-error-container">
+          {uploadNotice.message}
+        </p>
       )}
       {downloadError && (
         <p role="alert" className="rounded-md bg-error-container p-3 text-on-error-container">
