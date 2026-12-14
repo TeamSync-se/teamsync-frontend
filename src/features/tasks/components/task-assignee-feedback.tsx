@@ -13,11 +13,14 @@ type TaskAssigneeFeedbackProps = {
   isRefreshingDetail: boolean;
   generalError: string | null;
   savedNotice: string | null;
+  listRefreshError?: string | null;
+  forbiddenFallback?: string;
+  syncLabel?: string;
   onSyncRole: () => void;
   onRefreshDetail: () => void;
 };
 
-/** Hiển thị thông báo lỗi cấp vùng (403, 404, mất mạng, lỗi chung) và trạng thái lưu thành công cho phân công nhiệm vụ. */
+/** Hiển thị thông báo lỗi cấp vùng (403, 404, mất mạng, lỗi chung) và trạng thái lưu thành công trên màn hình chi tiết nhiệm vụ. */
 export function TaskAssigneeFeedback({
   groupId,
   deniedKind,
@@ -27,6 +30,9 @@ export function TaskAssigneeFeedback({
   isRefreshingDetail,
   generalError,
   savedNotice,
+  listRefreshError = null,
+  forbiddenFallback = "Bạn không còn quyền phân công nhiệm vụ trong nhóm này.",
+  syncLabel = "Đồng bộ lại quyền nhóm",
   onSyncRole,
   onRefreshDetail,
 }: TaskAssigneeFeedbackProps) {
@@ -57,17 +63,14 @@ export function TaskAssigneeFeedback({
         role="alert"
         className="flex flex-col gap-2 rounded-md bg-error-container p-3 text-body-md text-on-error-container"
       >
-        <p>
-          {generalError ??
-            "Bạn không còn quyền phân công nhiệm vụ trong nhóm này."}
-        </p>
+        <p>{generalError ?? forbiddenFallback}</p>
         <Button
           variant="secondary"
           disabled={isSyncingRole}
           className="w-fit"
           onClick={onSyncRole}
         >
-          {isSyncingRole ? "Đang đồng bộ..." : "Đồng bộ lại quyền nhóm"}
+          {isSyncingRole ? "Đang đồng bộ..." : syncLabel}
         </Button>
       </div>
     );
@@ -98,6 +101,11 @@ export function TaskAssigneeFeedback({
           className="rounded-md border border-primary-fixed-dim bg-primary-subtle px-3 py-1.5 text-label-sm text-primary-container"
         >
           {savedNotice}
+        </p>
+      )}
+      {listRefreshError && (
+        <p role="alert" className="text-label-sm text-error">
+          {listRefreshError}
         </p>
       )}
     </>

@@ -9,6 +9,7 @@ import {
   getTaskDetail,
   getTaskGroupContext,
   reassignTask,
+  updateTaskStatus,
 } from "@/features/tasks/api";
 import { DEFAULT_TASK_PAGE_SIZE } from "@/features/tasks/constants";
 import { normalizeTaskListQuery } from "@/features/tasks/format";
@@ -18,6 +19,7 @@ import type {
   ReassignTaskRequest,
   TaskListQuery,
   TaskStatus,
+  UpdateTaskStatusRequest,
 } from "@/features/tasks/types";
 
 export const taskKeys = {
@@ -117,6 +119,16 @@ export function useReassignTask(groupId: number, taskId: number) {
     mutationKey: [...taskKeys.detail(groupId, taskId), "reassign"],
     mutationFn: (body: ReassignTaskRequest) =>
       reassignTask(groupId, taskId, body),
+    retry: false,
+  });
+}
+
+/** Cập nhật trạng thái nhiệm vụ (tắt tự động retry để không gửi trùng PATCH). */
+export function useUpdateTaskStatus(groupId: number, taskId: number) {
+  return useMutation({
+    mutationKey: [...taskKeys.detail(groupId, taskId), "status"],
+    mutationFn: (body: UpdateTaskStatusRequest) =>
+      updateTaskStatus(groupId, taskId, body),
     retry: false,
   });
 }
