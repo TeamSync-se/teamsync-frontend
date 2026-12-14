@@ -65,20 +65,18 @@ function TaskDetailContent({
   const groupQuery = useTaskGroupContext(groupId);
   const detail = detailQuery.data;
   const detailError = detailQuery.error;
-  const initialGroupNotFound =
-    groupQuery.data === undefined &&
-    groupQuery.isError &&
-    isNotFoundApiError(groupQuery.error)
+  const groupNotFoundError =
+    groupQuery.isError && isNotFoundApiError(groupQuery.error)
       ? groupQuery.error
       : null;
   const isRecoverableRefetchError =
-    !initialGroupNotFound &&
+    !groupNotFoundError &&
     detailQuery.isRefetchError &&
     (!(detailError instanceof ApiError) ||
       detailError.status === 0 ||
       detailError.status >= 500);
   const fatalError =
-    initialGroupNotFound ?? (detailQuery.isError ? detailError : null);
+    groupNotFoundError ?? (detailQuery.isError ? detailError : null);
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
@@ -111,9 +109,9 @@ function TaskDetailContent({
         </div>
       )}
 
-      {detailQuery.isPending && !initialGroupNotFound ? (
+      {detailQuery.isPending && !groupNotFoundError ? (
         <TaskDetailSkeleton />
-      ) : initialGroupNotFound ||
+      ) : groupNotFoundError ||
         !detail ||
         (detailQuery.isError && !isRecoverableRefetchError) ? (
         <TasksErrorState
@@ -129,7 +127,10 @@ function TaskDetailContent({
         />
       ) : (
         <div className="grid items-start gap-gutter lg:grid-cols-12">
-          <TaskDetailInfoCard task={detail} />
+          <TaskDetailInfoCard
+            key={`${detail.groupId}-${detail.id}`}
+            task={detail}
+          />
           <TaskDetailDiscussionPlaceholder />
         </div>
       )}
