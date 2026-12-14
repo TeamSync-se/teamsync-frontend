@@ -17,6 +17,7 @@ import {
   useGroupMeetings,
 } from "@/features/meetings/hooks";
 import type { MeetingFilterStatus } from "@/features/meetings/types";
+import { isUnauthorizedApiError } from "@/features/meetings/vote-errors";
 import { ApiError } from "@/lib/api-client";
 
 type MeetingsContentProps = {
@@ -30,6 +31,8 @@ export function MeetingsContent({ groupId }: MeetingsContentProps) {
 
   const { data, isPending, isFetching, isError, error, refetch } =
     useGroupMeetings(groupId, { status, page, size: MEETING_LIST_PAGE_SIZE });
+
+  const isUnauthorized = isUnauthorizedApiError(error);
 
   const isOutOfRangePage = Boolean(
     data && data.items.length === 0 && data.totalItems > 0 && page > 0,
@@ -45,7 +48,9 @@ export function MeetingsContent({ groupId }: MeetingsContentProps) {
     error instanceof ApiError
       ? error.message
       : "Đã có lỗi xảy ra. Vui lòng thử lại.";
-  const isNotFound = error instanceof ApiError && error.code === "NOT_FOUND";
+  const isNotFound =
+    error instanceof ApiError &&
+    (error.status === 404 || error.code === "NOT_FOUND");
 
   return (
     <div className="flex flex-col gap-6">
@@ -53,13 +58,13 @@ export function MeetingsContent({ groupId }: MeetingsContentProps) {
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-headline-lg text-primary-text">Lịch họp</h1>
-            {data ? (
+            {!isUnauthorized && data ? (
               <Badge tone="neutral">
                 {status === "ALL"
                   ? `${data.totalItems} cuộc họp`
                   : `${data.totalItems} phù hợp`}
               </Badge>
-            ) : !isError ? (
+            ) : !isError || isUnauthorized ? (
               <span
                 aria-hidden="true"
                 className="inline-block h-5.5 w-20 animate-pulse rounded-md border border-border bg-surface-container-low"
@@ -81,7 +86,7 @@ export function MeetingsContent({ groupId }: MeetingsContentProps) {
 
       <MeetingFilterTabs value={status} onChange={handleStatusChange} />
 
-      {isPending ? (
+      {isPending || isUnauthorized ? (
         <MeetingListSkeleton />
       ) : isError ? (
         <MeetingListError
