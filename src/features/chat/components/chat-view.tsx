@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { ApiError } from "@/lib/api-client";
 import { flattenMessages, useGroupMessages, useSendMessage } from "../hooks";
+import { useChatRealtime } from "../realtime";
 import { MessageComposer } from "./message-composer";
 import { MessageList } from "./message-list";
 
@@ -35,6 +36,7 @@ export function ChatView({
   } = useGroupMessages(groupId);
 
   const sendMutation = useSendMessage(groupId);
+  const realtime = useChatRealtime(groupId, { onGroupGone });
 
   useEffect(() => {
     if (error instanceof ApiError && error.status === 404) {
@@ -70,6 +72,16 @@ export function ChatView({
           Kênh trao đổi chung của nhóm {groupName}
         </p>
       </header>
+
+      {realtime.status === "reconnecting" && (
+        <div
+          role="status"
+          className="border-b border-tertiary-fixed-dim bg-tertiary-fixed px-4 py-1.5 text-label-sm text-on-tertiary-fixed-variant md:px-5"
+        >
+          {realtime.errorMessage && `${realtime.errorMessage} `}
+          Mất kết nối, đang kết nối lại...
+        </div>
+      )}
 
       <MessageList
         messages={messages}
