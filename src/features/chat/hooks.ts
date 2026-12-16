@@ -27,17 +27,50 @@ export function useGroupMessages(groupId: string) {
 }
 
 /**
- * Chèn tin vừa gửi vào đầu trang 0 trong cache (backend trả mới nhất trước),
- * không refetch toàn bộ để giữ nguyên các trang cũ đã tải.
+ * Chèn tin mới vào đầu trang 0 trong cache (backend trả mới nhất trước),
+ * bỏ qua nếu `id` đã tồn tại ở bất kỳ trang nào để tránh trùng giữa POST và STOMP.
  */
-function prependMessage(
+export function prependMessage(
   old: InfiniteData<Page<Message>>,
   created: Message,
 ): InfiniteData<Page<Message>> {
+  if (old.pages.length === 0) return old;
+  const exists = old.pages.some((page) =>
+    page.items.some((item) => item.id === created.id),
+  );
+  if (exists) return old;
+
   const [firstPage, ...restPages] = old.pages;
   return {
     ...old,
     pages: [{ ...firstPage, items: [created, ...firstPage.items] }, ...restPages],
+  };
+}
+
+/**
+ * Gộp trang 0 mới tải sau khi kết nối lại vào trang 0 hiện tại của cache:
+ * hợp hai danh sách, bỏ trùng theo `id`, sắp giảm dần theo `id`, giữ nguyên các trang cũ.
+ */
+export function mergeFirstMessagesPage(
+  old: InfiniteData<Page<Message>>,
+  latestPage: Page<Message>,
+): InfiniteData<Page<Message>> {
+  if (old.pages.length === 0) return old;
+  const [firstPage, ...restPages] = old.pages;
+  const byId = new Map<number, Message>();
+
+  for (const item of firstPage.items) {
+    byId.set(item.id, item);
+  }
+  for (const item of latestPage.items) {
+    byId.set(item.id, item);
+  }
+
+  const mergedItems = Array.from(byId.values()).sort((a, b) => b.id - a.id);
+
+  return {
+    ...old,
+    pages: [{ ...latestPage, items: mergedItems }, ...restPages],
   };
 }
 

@@ -121,7 +121,7 @@ function buildUrl(path: string, query: ApiRequestOptions["query"]): string {
 }
 
 /** Phiên đã hết: xoá cookie, về trang Đăng nhập và nhớ trang đang xem. */
-function redirectToLogin(): void {
+export function redirectToLogin(): void {
   if (typeof window === "undefined") return;
   clearSession();
   const current = `${window.location.pathname}${window.location.search}`;

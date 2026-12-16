@@ -1,11 +1,11 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/form-errors";
-import { formatDateSeparator, getVietnamDateKey } from "../format";
-import type { Message } from "../types";
-import { MessageItem } from "./message-item";
+import { formatDateSeparator, getVietnamDateKey } from "@/features/chat/format";
+import type { Message } from "@/features/chat/types";
+import { useChatScroll } from "@/features/chat/use-chat-scroll";
+import { MessageItem } from "@/features/chat/components/message-item";
 
 type MessageListProps = {
   messages: readonly Message[];
@@ -38,50 +38,11 @@ export function MessageList({
   onLoadMore,
   scrollToBottomSignal,
 }: MessageListProps) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const didInitialScrollRef = useRef(false);
-  const lastScrollSignalRef = useRef(scrollToBottomSignal);
-  const prevScrollRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const el = listRef.current;
-    if (!el) return;
-
-    if (!isLoading && messages.length > 0 && !didInitialScrollRef.current) {
-      el.scrollTop = el.scrollHeight;
-      didInitialScrollRef.current = true;
-      return;
-    }
-
-    if (prevScrollRef.current !== null && !isFetchingNextPage) {
-      const { scrollHeight, scrollTop } = prevScrollRef.current;
-      el.scrollTop = scrollTop + (el.scrollHeight - scrollHeight);
-      prevScrollRef.current = null;
-    }
-
-    if (scrollToBottomSignal !== lastScrollSignalRef.current) {
-      lastScrollSignalRef.current = scrollToBottomSignal;
-      el.scrollTop = el.scrollHeight;
-    }
-  }, [isLoading, isFetchingNextPage, messages, scrollToBottomSignal]);
-
-  function triggerLoadMore() {
-    const el = listRef.current;
-    if (el) {
-      prevScrollRef.current = { scrollHeight: el.scrollHeight, scrollTop: el.scrollTop };
-    }
-    onLoadMore();
-  }
-
-  function handleScroll() {
-    const el = listRef.current;
-    if (!el) return;
-    // Người dùng cuộn tiếp trong lúc tải: giữ theo vị trí mới nhất.
-    if (prevScrollRef.current) prevScrollRef.current.scrollTop = el.scrollTop;
-    if (el.scrollTop <= 24 && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
-      triggerLoadMore();
-    }
-  }
+  const { listRef, showNewMessageButton, triggerLoadMore, handleScroll, handleScrollToLatest } =
+    useChatScroll({
+      messages, currentUserId, isLoading, isFetchingNextPage, hasNextPage,
+      isFetchNextPageError, onLoadMore, scrollToBottomSignal,
+    });
 
   if (isLoading) {
     return (
@@ -119,12 +80,13 @@ export function MessageList({
   }
 
   return (
-    <div
-      ref={listRef}
-      onScroll={handleScroll}
-      // Tắt scroll anchoring của trình duyệt để không cộng dồn với đoạn tự bù scrollTop.
-      className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 [overflow-anchor:none] md:p-5"
-    >
+    <div className="relative flex flex-1 flex-col overflow-hidden">
+      <div
+        ref={listRef}
+        onScroll={handleScroll}
+        // Tắt scroll anchoring của trình duyệt để không cộng dồn với đoạn tự bù scrollTop.
+        className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 [overflow-anchor:none] md:p-5"
+      >
       {hasNextPage && (
         <div className="flex flex-col items-center gap-2 py-1">
           {isFetchingNextPage && (
@@ -177,6 +139,18 @@ export function MessageList({
           </div>
         );
       })}
+      </div>
+      {showNewMessageButton && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-4">
+          <Button
+            variant="primary"
+            onClick={handleScrollToLatest}
+            className="pointer-events-auto h-9 shadow-subtle"
+          >
+            Có tin nhắn mới
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
