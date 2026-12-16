@@ -1,13 +1,16 @@
 import { apiFetch } from "@/lib/api-client";
 import type { Page } from "@/lib/api-types";
 import type {
+  ConfirmMeetingInput,
   CreateMeetingInput,
   CurrentUserSummary,
   GetGroupMeetingsParams,
+  GroupDetailSummary,
   GroupMemberApiItem,
   MeetingDetail,
   MeetingMemberOption,
   MeetingSummary,
+  MeetingViewerContext,
   MeetingVotesSummary,
   SubmitVotesInput,
   SubmitVotesResult,
@@ -102,6 +105,41 @@ export async function submitMeetingVotes(
       body: {
         selectedSlotIds: input.selectedSlotIds,
       },
+    },
+  );
+}
+
+/** Lấy ngữ cảnh người dùng hiện tại và vai trò trong nhóm để kiểm tra quyền chốt lịch. */
+export async function getMeetingViewerContext(
+  groupId: number,
+  options: { signal?: AbortSignal } = {},
+): Promise<MeetingViewerContext> {
+  const [currentUser, group] = await Promise.all([
+    apiFetch<CurrentUserSummary>("/api/users/me", {
+      signal: options.signal,
+    }),
+    apiFetch<GroupDetailSummary>(`/api/groups/${groupId}`, {
+      signal: options.signal,
+    }),
+  ]);
+
+  return {
+    currentUserId: currentUser.id,
+    myRole: group.myRole,
+  };
+}
+
+/** Chốt lịch họp chính thức và cập nhật liên kết họp trực tuyến. */
+export async function confirmMeeting(
+  groupId: number,
+  meetingId: number,
+  input: ConfirmMeetingInput,
+): Promise<MeetingDetail> {
+  return apiFetch<MeetingDetail>(
+    `/api/groups/${groupId}/meetings/${meetingId}/confirm`,
+    {
+      method: "POST",
+      body: input,
     },
   );
 }
