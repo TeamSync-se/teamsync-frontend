@@ -36,7 +36,7 @@ export function ChatView({
   } = useGroupMessages(groupId);
 
   const sendMutation = useSendMessage(groupId);
-  const realtimeStatus = useChatRealtime(groupId, { onGroupGone });
+  const realtime = useChatRealtime(groupId, { onGroupGone });
 
   useEffect(() => {
     if (error instanceof ApiError && error.status === 404) {
@@ -73,11 +73,12 @@ export function ChatView({
         </p>
       </header>
 
-      {realtimeStatus === "reconnecting" && (
+      {realtime.status === "reconnecting" && (
         <div
           role="status"
           className="border-b border-tertiary-fixed-dim bg-tertiary-fixed px-4 py-1.5 text-label-sm text-on-tertiary-fixed-variant md:px-5"
         >
+          {realtime.errorMessage && `${realtime.errorMessage} `}
           Mất kết nối, đang kết nối lại...
         </div>
       )}

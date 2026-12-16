@@ -7,13 +7,13 @@ import { ApiError, redirectToLogin } from "@/lib/api-client";
 import type { Page } from "@/lib/api-types";
 import { getApiUrl } from "@/lib/env";
 import { getAccessToken } from "@/lib/session";
-import { getMessages } from "./api";
+import { getMessages } from "@/features/chat/api";
 import {
   chatMessagesKey,
   mergeFirstMessagesPage,
   prependMessage,
-} from "./hooks";
-import type { Message } from "./types";
+} from "@/features/chat/hooks";
+import type { Message } from "@/features/chat/types";
 
 export type RealtimeStatus = "connecting" | "connected" | "reconnecting";
 
@@ -62,8 +62,9 @@ function isMessage(value: unknown): value is Message {
 export function useChatRealtime(
   groupId: string,
   { onGroupGone }: UseChatRealtimeOptions,
-): RealtimeStatus {
+): { status: RealtimeStatus; errorMessage: string | null } {
   const [status, setStatus] = useState<RealtimeStatus>("connecting");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const onGroupGoneRef = useRef(onGroupGone);
 
@@ -73,12 +74,30 @@ export function useChatRealtime(
 
   useEffect(() => {
     const initialToken = getAccessToken();
-    if (!initialToken) return;
+    if (!initialToken) {
+      redirectToLogin();
+      return;
+    }
 
     let isDisposed = false;
     let shouldReconnect = true;
     let subscription: StompSubscription | null = null;
     let syncAbortController: AbortController | null = null;
+    const queryKey = chatMessagesKey(groupId);
+    const pendingMessages = new Map<number, Message>();
+
+    function flushPendingMessages() {
+      if (isDisposed || !shouldReconnect || pendingMessages.size === 0) return;
+      queryClient.setQueryData<InfiniteData<Page<Message>>>(queryKey, (old) => {
+        if (!old) return old;
+        let updated = old;
+        for (const message of [...pendingMessages.values()].sort((a, b) => a.id - b.id)) {
+          updated = prependMessage(updated, message);
+        }
+        pendingMessages.clear();
+        return updated;
+      });
+    }
 
     const client = new Client({
       brokerURL: getStompBrokerUrl(),
@@ -93,6 +112,7 @@ export function useChatRealtime(
         if (!latestToken) {
           shouldReconnect = false;
           void client.deactivate();
+          redirectToLogin();
           return;
         }
         client.connectHeaders = {
@@ -100,14 +120,15 @@ export function useChatRealtime(
         };
       },
       onConnect: () => {
-        if (isDisposed) return;
+        if (isDisposed || !shouldReconnect) return;
         setStatus("connected");
+        setErrorMessage(null);
 
         subscription?.unsubscribe();
         subscription = client.subscribe(
           `/topic/groups/${groupId}/messages`,
           (frame) => {
-            if (isDisposed) return;
+            if (isDisposed || !shouldReconnect) return;
             let parsed: unknown;
             try {
               parsed = JSON.parse(frame.body);
@@ -115,37 +136,44 @@ export function useChatRealtime(
               return;
             }
             if (!isMessage(parsed)) return;
-
-            queryClient.setQueryData<InfiniteData<Page<Message>>>(
-              chatMessagesKey(groupId),
-              (old) => (old ? prependMessage(old, parsed) : old),
-            );
+            pendingMessages.set(parsed.id, parsed);
+            // Hủy GET đang chạy trước khi ghi cache, tránh ghi đè mất tin STOMP.
+            if (queryClient.getQueryData(queryKey)) {
+              void queryClient.cancelQueries({ queryKey }).then(flushPendingMessages);
+            }
           },
         );
 
         // Đồng bộ trang 0 sau mọi lần kết nối (kể cả lần đầu): tin phát ra
         // trước lúc SUBSCRIBE (sau khi tải lịch sử hoặc lúc mất kết nối) không
-        // được broker giữ lại. Chưa có cache thì bỏ qua, lần tải đầu sẽ lo.
-        if (queryClient.getQueryData(chatMessagesKey(groupId))) {
-          syncAbortController?.abort();
-          syncAbortController = new AbortController();
-          void getMessages(groupId, 0, syncAbortController.signal)
-            .then((latestPage) => {
-              if (isDisposed) return;
-              queryClient.setQueryData<InfiniteData<Page<Message>>>(
-                chatMessagesKey(groupId),
-                (old) => (old ? mergeFirstMessagesPage(old, latestPage) : old),
-              );
-            })
-            .catch((err) => {
-              if (isDisposed) return;
-              if (err instanceof ApiError && err.status === 404) {
-                shouldReconnect = false;
-                void client.deactivate();
-                onGroupGoneRef.current();
-              }
-            });
-        }
+        // được broker giữ lại. Giữ tin STOMP trong lúc chưa có cache để gộp sau.
+        syncAbortController?.abort();
+        const controller = new AbortController();
+        syncAbortController = controller;
+        void getMessages(groupId, 0, controller.signal)
+          .then(async (latestPage) => {
+            if (isDisposed || controller.signal.aborted || !shouldReconnect) return;
+            await queryClient.cancelQueries({ queryKey });
+            if (isDisposed || controller.signal.aborted || !shouldReconnect) return;
+            queryClient.setQueryData<InfiniteData<Page<Message>>>(
+              queryKey,
+              (old) => old
+                ? mergeFirstMessagesPage(old, latestPage)
+                : { pages: [latestPage], pageParams: [0] },
+            );
+            flushPendingMessages();
+          })
+          .catch((err: unknown) => {
+            if (isDisposed || controller.signal.aborted || !shouldReconnect) return;
+            if (err instanceof ApiError && err.status === 404) {
+              shouldReconnect = false;
+              void client.deactivate();
+              onGroupGoneRef.current();
+              return;
+            }
+            // Nếu GET đồng bộ thất bại, dùng luồng tải lịch sử để hiện lỗi/thử lại.
+            void queryClient.invalidateQueries({ queryKey }).then(flushPendingMessages);
+          });
 
       },
       onStompError: (frame) => {
@@ -161,9 +189,18 @@ export function useChatRealtime(
           shouldReconnect = false;
           void client.deactivate();
           onGroupGoneRef.current();
+          return;
+        }
+        if (code === "INTERNAL_ERROR" || code === "BAD_REQUEST") {
+          setErrorMessage(frame.body.trim() || (code === "INTERNAL_ERROR"
+            ? "Máy chủ đang gặp sự cố."
+            : "Yêu cầu kết nối không hợp lệ."));
+          setStatus("reconnecting");
         }
       },
       onWebSocketClose: () => {
+        subscription = null;
+        syncAbortController?.abort();
         if (isDisposed || !shouldReconnect) return;
         setStatus("reconnecting");
       },
@@ -175,10 +212,13 @@ export function useChatRealtime(
       isDisposed = true;
       shouldReconnect = false;
       syncAbortController?.abort();
-      subscription?.unsubscribe();
-      void client.deactivate();
+      try {
+        if (client.connected) subscription?.unsubscribe();
+      } finally {
+        void client.deactivate();
+      }
     };
   }, [groupId, queryClient]);
 
-  return status;
+  return { status, errorMessage };
 }
