@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ApiError } from "@/lib/api-client";
 import { useCurrentUser } from "@/lib/current-user";
 import { errorMessage } from "@/lib/form-errors";
@@ -10,29 +10,34 @@ import { ResourceCardList } from "./resource-card-list";
 import { ResourcePagination } from "./resource-pagination";
 import { ResourceSearchBar } from "./resource-search-bar";
 import { ResourceTable } from "./resource-table";
-import {
-  ResourcesEmpty,
-  ResourcesErrorState,
-  ResourcesGroupNotFound,
-  ResourcesListSkeleton,
-} from "./resources-states";
+import { ResourcesEmpty, ResourcesErrorState, ResourcesListSkeleton } from "./resources-states";
 
 const PAGE_CLASSES = "mx-auto flex w-full max-w-6xl flex-col gap-5";
 
+type ResourcesListViewProps = {
+  rawGroupId: string;
+  /** Hiện khi nhóm không còn hoặc `groupId` sai định dạng; tầng route truyền vào. */
+  groupNotFound: ReactNode;
+};
+
 /** Màn hình danh sách tài nguyên của nhóm (4.1 — `/groups/[groupId]/resources`). */
-export function ResourcesListView({ rawGroupId }: { rawGroupId: string }) {
+export function ResourcesListView({ rawGroupId, groupNotFound }: ResourcesListViewProps) {
   const groupId = parsePositiveIntId(rawGroupId);
   if (groupId === null) {
-    return (
-      <div className={PAGE_CLASSES}>
-        <ResourcesGroupNotFound groupId={null} />
-      </div>
-    );
+    return <div className={PAGE_CLASSES}>{groupNotFound}</div>;
   }
-  return <ResourcesListContent key={groupId} groupId={groupId} />;
+  return (
+    <ResourcesListContent key={groupId} groupId={groupId} groupNotFound={groupNotFound} />
+  );
 }
 
-function ResourcesListContent({ groupId }: { groupId: number }) {
+function ResourcesListContent({
+  groupId,
+  groupNotFound,
+}: {
+  groupId: number;
+  groupNotFound: ReactNode;
+}) {
   const search = useResourceSearch();
   const resourcesQuery = useGroupResources(groupId, {
     page: search.page,
@@ -44,17 +49,13 @@ function ResourcesListContent({ groupId }: { groupId: number }) {
 
   const { error, data: pageData } = resourcesQuery;
   // Danh sách chỉ trả 404 khi nhóm không còn hoặc người dùng không còn là thành viên.
-  const groupNotFound =
+  const groupGone =
     resourcesQuery.isError &&
     error instanceof ApiError &&
     (error.status === 404 || error.status === 400);
 
-  if (groupNotFound) {
-    return (
-      <div className={PAGE_CLASSES}>
-        <ResourcesGroupNotFound groupId={groupId} />
-      </div>
-    );
+  if (groupGone) {
+    return <div className={PAGE_CLASSES}>{groupNotFound}</div>;
   }
 
   return (

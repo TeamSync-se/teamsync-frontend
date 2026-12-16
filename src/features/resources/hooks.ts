@@ -20,11 +20,6 @@ export const resourceKeys = {
     [...resourceKeys.all(groupId), "detail", resourceId] as const,
 };
 
-/** Key thông tin nhóm mà thanh điều hướng nhóm đang đọc (`groupKey` của `features/groups`). */
-function groupInfoKey(groupId: number) {
-  return ["groups", String(groupId)] as const;
-}
-
 export function useGroupResources(groupId: number, query: ResourceListQuery) {
   return useQuery({
     queryKey: resourceKeys.list(groupId, query),
@@ -39,18 +34,6 @@ export function useResource(groupId: number, resourceId: number) {
     queryKey: resourceKeys.detail(groupId, resourceId),
     queryFn: ({ signal }) => getResource(groupId, resourceId, signal),
   });
-}
-
-/** Tải lại thông tin nhóm để thanh điều hướng nhóm cập nhật khi nhóm không còn truy cập được. */
-export function useReloadGroupInfo(groupId: number | null) {
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    if (groupId === null) return;
-    void queryClient.invalidateQueries({
-      queryKey: groupInfoKey(groupId),
-      exact: true,
-    });
-  }, [groupId, queryClient]);
 }
 
 /**

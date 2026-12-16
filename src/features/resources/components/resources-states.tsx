@@ -1,10 +1,7 @@
-"use client";
-
 import { FolderOpen, SearchX } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useReloadGroupInfo } from "../hooks";
 
 const SKELETON_ROWS = [1, 2, 3, 4];
 const LINK_CLASSES =
@@ -73,24 +70,6 @@ export function ResourcesErrorState({ message, isRetrying, onRetry }: ResourcesE
       <Button variant="secondary" onClick={onRetry} disabled={isRetrying}>
         Thử lại
       </Button>
-    </Card>
-  );
-}
-
-/**
- * Nhóm không còn hoặc người dùng vừa bị loại khỏi nhóm: cùng nội dung với `GroupNotFound`
- * của `features/groups` (không import chéo tính năng), đồng thời tải lại thông tin nhóm.
- */
-export function ResourcesGroupNotFound({ groupId }: { groupId: number | null }) {
-  useReloadGroupInfo(groupId);
-  return (
-    <Card className="flex flex-col items-center gap-3 text-center">
-      <p role="alert" className="text-error">
-        Không tìm thấy nhóm
-      </p>
-      <Link href="/groups" className={LINK_CLASSES}>
-        Quay lại Nhóm của tôi
-      </Link>
     </Card>
   );
 }
