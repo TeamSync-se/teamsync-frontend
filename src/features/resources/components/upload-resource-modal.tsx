@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api-client";
 import { errorMessage } from "@/lib/form-errors";
 import type { UploadResourceInput } from "../types";
 import {
+  countCodePoints,
   MAX_RESOURCE_DESCRIPTION_LENGTH,
   validateResourceDescription,
   validateResourceFile,
@@ -119,7 +120,7 @@ export function UploadResourceModal({
             placeholder="Nội dung chính của tệp, phiên bản..."
           />
           <p aria-live="polite" className="text-right text-label-sm text-secondary-text">
-            {description.trim().length}/{MAX_RESOURCE_DESCRIPTION_LENGTH}
+            {countCodePoints(description.trim())}/{MAX_RESOURCE_DESCRIPTION_LENGTH}
           </p>
         </div>
         {generalError && (
