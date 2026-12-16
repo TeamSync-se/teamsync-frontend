@@ -7,8 +7,14 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api-client";
-import { getGroupResources, getResource, getResourceDownloadUrl } from "./api";
-import type { ResourceListQuery } from "./types";
+import {
+  getGroupResources,
+  getResource,
+  getResourceDownloadUrl,
+  getResourceGroup,
+  uploadResource,
+} from "./api";
+import type { ResourceListQuery, UploadResourceInput } from "./types";
 
 export const RESOURCE_PAGE_SIZE = 20;
 const SEARCH_DELAY_MS = 300;
@@ -22,6 +28,7 @@ export const resourceKeys = {
   /** Khóa của mutation xin URL tải xuống, dùng chung cho mọi nút của cùng tài nguyên. */
   download: (groupId: number, resourceId: number) =>
     [...resourceKeys.detail(groupId, resourceId), "download-url"] as const,
+  group: (groupId: number) => [...resourceKeys.all(groupId), "group"] as const,
 };
 
 export function useGroupResources(groupId: number, query: ResourceListQuery) {
@@ -37,6 +44,13 @@ export function useResource(groupId: number, resourceId: number) {
   return useQuery({
     queryKey: resourceKeys.detail(groupId, resourceId),
     queryFn: ({ signal }) => getResource(groupId, resourceId, signal),
+  });
+}
+
+export function useResourceGroup(groupId: number) {
+  return useQuery({
+    queryKey: resourceKeys.group(groupId),
+    queryFn: ({ signal }) => getResourceGroup(groupId, signal),
   });
 }
 
@@ -75,6 +89,25 @@ export function useDownloadResource(groupId: number, resourceId: number) {
      */
     isDownloadInFlight: () => queryClient.isMutating({ mutationKey, exact: true }) > 0,
   };
+}
+
+/**
+ * Tải một tệp lên nhóm. Thành công thì tải lại danh sách; `404` (nhóm không còn) cũng tải lại
+ * để màn danh sách chuyển sang "Không tìm thấy nhóm".
+ */
+export function useUploadResource(groupId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UploadResourceInput) => uploadResource(groupId, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: resourceKeys.all(groupId) });
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 404) {
+        void queryClient.invalidateQueries({ queryKey: resourceKeys.all(groupId) });
+      }
+    },
+  });
 }
 
 /** Ô tìm kiếm theo tên tệp: chờ người dùng ngừng gõ rồi mới gọi, và đưa trang về 0. */
