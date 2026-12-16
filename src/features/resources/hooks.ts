@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
@@ -18,6 +19,9 @@ export const resourceKeys = {
     [...resourceKeys.all(groupId), "list", query] as const,
   detail: (groupId: number, resourceId: number) =>
     [...resourceKeys.all(groupId), "detail", resourceId] as const,
+  /** Khóa của mutation xin URL tải xuống, dùng chung cho mọi nút của cùng tài nguyên. */
+  download: (groupId: number, resourceId: number) =>
+    [...resourceKeys.detail(groupId, resourceId), "download-url"] as const,
 };
 
 export function useGroupResources(groupId: number, query: ResourceListQuery) {
@@ -39,11 +43,17 @@ export function useResource(groupId: number, resourceId: number) {
 /**
  * Xin URL tải xuống rồi mở bằng điều hướng (không dùng `fetch`); R2 trả
  * `Content-Disposition: attachment` nên trình duyệt tự tải tệp về.
+ *
+ * Trạng thái "đang xin URL" nằm trong cache theo `groupId + resourceId`, nên mọi nút
+ * của cùng tài nguyên (bảng, thẻ, trang chi tiết) cùng khóa.
  */
-export function useDownloadResource(groupId: number) {
+export function useDownloadResource(groupId: number, resourceId: number) {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (resourceId: number) => getResourceDownloadUrl(groupId, resourceId),
+  const mutationKey = resourceKeys.download(groupId, resourceId);
+  const isDownloading = useIsMutating({ mutationKey, exact: true }) > 0;
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: () => getResourceDownloadUrl(groupId, resourceId),
     onSuccess: ({ url }) => {
       window.location.assign(url);
     },
@@ -54,6 +64,17 @@ export function useDownloadResource(groupId: number) {
       }
     },
   });
+
+  return {
+    mutate: mutation.mutate,
+    /** Dùng để vẽ nút; cập nhật sau một nhịp (TanStack báo thay đổi qua `setTimeout(0)`). */
+    isDownloading,
+    /**
+     * Đọc thẳng cache ngay lúc bấm: `mutate` ghi trạng thái pending tức thì, nên chặn được
+     * cả bấm đúp lẫn bấm nút của cùng tài nguyên ở bố cục kia khi `isDownloading` chưa kịp đổi.
+     */
+    isDownloadInFlight: () => queryClient.isMutating({ mutationKey, exact: true }) > 0,
+  };
 }
 
 /** Ô tìm kiếm theo tên tệp: chờ người dùng ngừng gõ rồi mới gọi, và đưa trang về 0. */

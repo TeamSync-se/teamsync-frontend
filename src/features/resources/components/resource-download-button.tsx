@@ -1,7 +1,6 @@
 "use client";
 
 import { Download, LoaderCircle } from "lucide-react";
-import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/form-errors";
 import { formatFileSize } from "../format";
@@ -17,28 +16,25 @@ type ResourceDownloadButtonProps = {
   onError: (message: string | null) => void;
 };
 
-/** Mỗi lần bấm xin một URL mới; đang xin URL thì khóa nút của tài nguyên này. */
+/**
+ * Mỗi lần bấm xin một URL mới; đang xin URL thì khóa mọi nút tải xuống của tài nguyên này,
+ * kể cả nút ở bố cục đang bị ẩn (bảng và thẻ cùng có mặt, chỉ ẩn bằng CSS).
+ */
 export function ResourceDownloadButton({
   groupId,
   resource,
   variant,
   onError,
 }: ResourceDownloadButtonProps) {
-  const download = useDownloadResource(groupId);
-  const busy = download.isPending;
-  // `isPending` cập nhật sau một nhịp (TanStack báo qua `setTimeout(0)`), nên bấm đúp vẫn lọt
-  // qua `disabled`; ref đổi ngay trong lần bấm đầu để chặn lần gọi trùng.
-  const pendingRef = useRef(false);
+  const download = useDownloadResource(groupId, resource.id);
+  const busy = download.isDownloading;
 
   function handleClick() {
-    if (pendingRef.current) return;
-    pendingRef.current = true;
+    // `disabled` theo `busy` đổi chậm một nhịp, nên kiểm tra lại trong cache trước khi gọi.
+    if (download.isDownloadInFlight()) return;
     onError(null);
-    download.mutate(resource.id, {
+    download.mutate(undefined, {
       onError: (error) => onError(errorMessage(error)),
-      onSettled: () => {
-        pendingRef.current = false;
-      },
     });
   }
 
