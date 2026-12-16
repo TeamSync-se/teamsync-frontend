@@ -29,19 +29,30 @@ export function UploadResourceAction({ groupId, onNotice, onUploaded }: UploadRe
   const [isOpen, setIsOpen] = useState(false);
   // Đọc trong callback của lần gửi: lúc có kết quả modal còn mở hay đã đóng.
   const isOpenRef = useRef(false);
+  // `isPending` cập nhật sau một nhịp (TanStack báo qua `setTimeout(0)`), nên bấm đúp "Tải lên"
+  // vẫn lọt qua `disabled`; ref đổi ngay trong lần bấm đầu để không gửi trùng.
+  const pendingRef = useRef(false);
 
   function setModalOpen(open: boolean) {
     isOpenRef.current = open;
     setIsOpen(open);
   }
 
+  // Không `reset` khi đang gửi: `reset` bỏ theo dõi lần gửi đó nên `onSettled` không chạy nữa.
+  function clearUploadError() {
+    if (!pendingRef.current) upload.reset();
+  }
+
   function openModal() {
-    upload.reset();
+    if (pendingRef.current) return;
+    clearUploadError();
     onNotice(null);
     setModalOpen(true);
   }
 
   function submit(input: UploadResourceInput) {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
     onNotice(null);
     upload.mutate(input, {
       onSuccess: (resource) => {
@@ -57,6 +68,9 @@ export function UploadResourceAction({ groupId, onNotice, onUploaded }: UploadRe
         }
         // Modal còn mở thì lỗi hiện trong modal, giữ nguyên tệp và mô tả để gửi lại.
         if (!isOpenRef.current) onNotice({ tone: "error", message: errorMessage(error) });
+      },
+      onSettled: () => {
+        pendingRef.current = false;
       },
     });
   }
@@ -76,7 +90,7 @@ export function UploadResourceAction({ groupId, onNotice, onUploaded }: UploadRe
           groupName={groupQuery.data?.name ?? null}
           isUploading={upload.isPending}
           uploadError={upload.error}
-          onClearError={upload.reset}
+          onClearError={clearUploadError}
           onSubmit={submit}
           onClose={() => setModalOpen(false)}
         />
