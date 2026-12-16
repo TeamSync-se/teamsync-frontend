@@ -10,7 +10,12 @@ import { ResourceCardList } from "./resource-card-list";
 import { ResourcePagination } from "./resource-pagination";
 import { ResourceSearchBar } from "./resource-search-bar";
 import { ResourceTable } from "./resource-table";
-import { ResourcesEmpty, ResourcesErrorState, ResourcesListSkeleton } from "./resources-states";
+import {
+  ResourcesEmpty,
+  ResourcesErrorState,
+  ResourcesListSkeleton,
+  ResourcesRefetchError,
+} from "./resources-states";
 
 const PAGE_CLASSES = "mx-auto flex w-full max-w-6xl flex-col gap-5";
 
@@ -71,6 +76,15 @@ function ResourcesListContent({
         onChange={search.changeSearch}
         totalItems={pageData?.totalItems ?? null}
       />
+      {/* Tải lại cùng trang bị lỗi: TanStack giữ dữ liệu cũ nên nhánh `!pageData` bên dưới không bắt được. */}
+      {resourcesQuery.isRefetchError && (
+        <ResourcesRefetchError
+          title="Chưa tải lại được danh sách tài nguyên."
+          message={errorMessage(error)}
+          isRetrying={resourcesQuery.isFetching}
+          onRetry={() => void resourcesQuery.refetch()}
+        />
+      )}
       {downloadError && (
         <p role="alert" className="rounded-md bg-error-container p-3 text-on-error-container">
           {downloadError}

@@ -74,6 +74,37 @@ export function ResourcesErrorState({ message, isRetrying, onRetry }: ResourcesE
   );
 }
 
+type ResourcesRefetchErrorProps = ResourcesErrorStateProps & {
+  /** Câu mở đầu, ví dụ "Chưa tải lại được danh sách tài nguyên." */
+  title: string;
+};
+
+/**
+ * Tải lại thất bại trong khi vẫn còn dữ liệu đã tải: giữ dữ liệu cũ trên màn hình,
+ * báo nguyên nhân kèm nút "Thử lại".
+ */
+export function ResourcesRefetchError({
+  title,
+  message,
+  isRetrying,
+  onRetry,
+}: ResourcesRefetchErrorProps) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-error-container px-4 py-3 text-body-md text-on-error-container"
+    >
+      <div className="flex flex-col gap-1">
+        <p>{title} Trang đang hiện dữ liệu đã tải trước đó.</p>
+        <p>{message}</p>
+      </div>
+      <Button variant="secondary" onClick={onRetry} disabled={isRetrying}>
+        {isRetrying ? "Đang thử lại..." : "Thử lại"}
+      </Button>
+    </div>
+  );
+}
+
 /** Tài nguyên không tồn tại hoặc thuộc nhóm khác: hiện `detail` và đường về danh sách. */
 export function ResourceNotFound({ groupId, message }: { groupId: number; message: string }) {
   return (

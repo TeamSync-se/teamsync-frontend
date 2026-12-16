@@ -8,7 +8,12 @@ import { errorMessage } from "@/lib/form-errors";
 import { isGroupNotFoundError, isResourceNotFoundError, parsePositiveIntId } from "../format";
 import { useResource } from "../hooks";
 import { ResourceInfoCard } from "./resource-info-card";
-import { ResourceDetailSkeleton, ResourceNotFound, ResourcesErrorState } from "./resources-states";
+import {
+  ResourceDetailSkeleton,
+  ResourceNotFound,
+  ResourcesErrorState,
+  ResourcesRefetchError,
+} from "./resources-states";
 
 const PAGE_CLASSES = "mx-auto flex w-full max-w-6xl flex-col gap-5";
 const INVALID_RESOURCE_MESSAGE = "Không tìm thấy tài nguyên";
@@ -85,14 +90,25 @@ function ResourceDetailContent({
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-5">
-      <div className="lg:col-span-3">
-        <ResourceInfoCard
-          groupId={groupId}
-          resource={resource}
-          currentUserId={currentUserQuery.data?.id ?? null}
+    <>
+      {/* Tải lại bị lỗi (không phải 404): TanStack giữ dữ liệu cũ nên nhánh `!resource` không bắt được. */}
+      {resourceQuery.isRefetchError && (
+        <ResourcesRefetchError
+          title="Chưa tải lại được thông tin tài nguyên."
+          message={errorMessage(error)}
+          isRetrying={resourceQuery.isFetching}
+          onRetry={() => void resourceQuery.refetch()}
         />
+      )}
+      <div className="grid gap-5 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          <ResourceInfoCard
+            groupId={groupId}
+            resource={resource}
+            currentUserId={currentUserQuery.data?.id ?? null}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }
