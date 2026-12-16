@@ -1,6 +1,7 @@
 "use client";
 
 import { Download, LoaderCircle } from "lucide-react";
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/form-errors";
 import { formatFileSize } from "../format";
@@ -25,12 +26,19 @@ export function ResourceDownloadButton({
 }: ResourceDownloadButtonProps) {
   const download = useDownloadResource(groupId);
   const busy = download.isPending;
+  // `isPending` cập nhật sau một nhịp (TanStack báo qua `setTimeout(0)`), nên bấm đúp vẫn lọt
+  // qua `disabled`; ref đổi ngay trong lần bấm đầu để chặn lần gọi trùng.
+  const pendingRef = useRef(false);
 
   function handleClick() {
-    if (busy) return;
+    if (pendingRef.current) return;
+    pendingRef.current = true;
     onError(null);
     download.mutate(resource.id, {
       onError: (error) => onError(errorMessage(error)),
+      onSettled: () => {
+        pendingRef.current = false;
+      },
     });
   }
 
