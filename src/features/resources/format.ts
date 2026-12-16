@@ -71,9 +71,13 @@ export function fileKindLabel(fileName: string): string {
   return KIND_LABELS[fileKindOf(fileName)];
 }
 
-/** Cơ số 1024: dưới 1 MB hiện KB làm tròn lên, từ 1 MB hiện MB một chữ số thập phân. */
+/**
+ * Cơ số 1024: dưới 1 MB hiện KB làm tròn lên, từ 1 MB hiện MB một chữ số thập phân.
+ * Tệp sát 1 MB mà làm tròn lên chạm 1024 KB thì hiện "1.0 MB" thay cho "1024 KB".
+ */
 export function formatFileSize(bytes: number): string {
-  if (bytes < MIB) return `${Math.max(1, Math.ceil(bytes / KIB))} KB`;
+  const kib = Math.max(1, Math.ceil(bytes / KIB));
+  if (kib < MIB / KIB) return `${kib} KB`;
   return `${(bytes / MIB).toFixed(1)} MB`;
 }
 
