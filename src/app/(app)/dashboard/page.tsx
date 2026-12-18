@@ -5,9 +5,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage({
   searchParams,
-}: {
-  searchParams: Promise<{ group?: string | string[] }>;
-}) {
+}: PageProps<"/dashboard">) {
   const resolvedSearchParams = await searchParams;
   const rawGroup = Array.isArray(resolvedSearchParams.group)
     ? resolvedSearchParams.group[0]

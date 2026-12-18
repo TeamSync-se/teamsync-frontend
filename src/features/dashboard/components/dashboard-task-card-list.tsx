@@ -18,7 +18,7 @@ export function DashboardTaskCardList({
     <ul className="flex flex-col gap-3 md:hidden">
       {tasks.map((task) => {
         const deadline = formatDeadlineInfo(task.dueDate, todayYmd);
-        const isUrgent = deadline.isUrgent && task.status !== "DONE";
+        const isUrgent = deadline.isUrgent;
         const detailHref = `/groups/${task.groupId}/tasks/${task.id}`;
 
         return (
@@ -32,11 +32,6 @@ export function DashboardTaskCardList({
                   >
                     {task.title}
                   </Link>
-                  {task.description ? (
-                    <p className="mt-0.5 text-label-sm text-secondary-text">
-                      {task.description}
-                    </p>
-                  ) : null}
                 </div>
                 <div className="shrink-0">
                   <DashboardTaskStatusBadge status={task.status} />

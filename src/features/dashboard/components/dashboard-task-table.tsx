@@ -37,7 +37,7 @@ export function DashboardTaskTable({
         <TableBody>
           {tasks.map((task) => {
             const deadline = formatDeadlineInfo(task.dueDate, todayYmd);
-            const isUrgent = deadline.isUrgent && task.status !== "DONE";
+            const isUrgent = deadline.isUrgent;
             const detailHref = `/groups/${task.groupId}/tasks/${task.id}`;
 
             return (
@@ -49,11 +49,6 @@ export function DashboardTaskTable({
                   >
                     {task.title}
                   </Link>
-                  {task.description ? (
-                    <p className="mt-0.5 line-clamp-1 text-label-sm text-secondary-text">
-                      {task.description}
-                    </p>
-                  ) : null}
                 </TableCell>
                 <TableCell className="text-label-sm text-secondary-text">
                   {task.groupName}

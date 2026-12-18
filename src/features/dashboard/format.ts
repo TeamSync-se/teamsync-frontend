@@ -48,7 +48,6 @@ const WEEKDAY_LABELS: Record<string, string> = {
 export const TASK_STATUS_LABELS: Record<DashboardTaskStatus, string> = {
   TODO: "Cần làm",
   IN_PROGRESS: "Đang thực hiện",
-  DONE: "Hoàn thành",
 };
 
 export const MEETING_STATUS_LABELS: Record<DashboardMeetingStatus, string> = {
@@ -230,19 +229,4 @@ export function parseSafeExternalLink(rawUrl: string | null): string | null {
   } catch {
     return null;
   }
-}
-
-/** Khớp từ khóa tìm nhanh không phân biệt hoa thường theo tiếng Việt. */
-export function matchesKeyword(
-  keyword: string,
-  ...values: Array<string | null | undefined>
-): boolean {
-  const normalizedQuery = keyword.trim().toLocaleLowerCase("vi");
-  if (normalizedQuery === "") return true;
-
-  return values.some(
-    (value) =>
-      typeof value === "string" &&
-      value.toLocaleLowerCase("vi").includes(normalizedQuery),
-  );
 }

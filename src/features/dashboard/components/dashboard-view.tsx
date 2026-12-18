@@ -1,111 +1,62 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
 import { DashboardDeadlinesSection } from "@/features/dashboard/components/dashboard-deadlines-section";
-import { DashboardErrorState } from "@/features/dashboard/components/dashboard-error-state";
+import {
+  DashboardErrorState,
+  DashboardFallbackShell,
+} from "@/features/dashboard/components/dashboard-error-state";
 import { DashboardMeetingsSection } from "@/features/dashboard/components/dashboard-meetings-section";
 import { DashboardNoGroupEmpty } from "@/features/dashboard/components/dashboard-no-group-empty";
 import { DashboardRefreshErrorBanner } from "@/features/dashboard/components/dashboard-refresh-error-banner";
 import { DashboardSkeleton } from "@/features/dashboard/components/dashboard-skeleton";
 import { DashboardTasksSection } from "@/features/dashboard/components/dashboard-tasks-section";
 import { DashboardToolbar } from "@/features/dashboard/components/dashboard-toolbar";
-import {
-  getVietnamDateOffset,
-  matchesKeyword,
-  parseGroupQueryParam,
-} from "@/features/dashboard/format";
-import { useDashboard } from "@/features/dashboard/hooks";
-import { ApiError } from "@/lib/api-client";
+import { useDashboardState } from "@/features/dashboard/hooks";
 import { errorMessage } from "@/lib/form-errors";
 
 type DashboardViewProps = {
   rawGroupId?: string;
 };
 
-type DashboardFallbackShellProps = {
-  description?: string;
-  children: ReactNode;
-};
-
-function DashboardFallbackShell({
-  description,
-  children,
-}: DashboardFallbackShellProps) {
-  return (
-    <div className="flex flex-col gap-margin">
-      <div>
-        <h1 className="text-headline-lg text-primary-text">Dashboard</h1>
-        {description ? (
-          <p className="mt-1 text-body-md text-secondary-text">{description}</p>
-        ) : null}
-      </div>
-      {children}
-    </div>
-  );
-}
-
 /** Màn hình 7.1 Dashboard cá nhân và 7.2 Dashboard lọc theo nhóm. */
 export function DashboardView({ rawGroupId }: DashboardViewProps) {
-  const router = useRouter();
-  const parsedGroup = parseGroupQueryParam(rawGroupId);
-  const selectedGroupId =
-    parsedGroup.kind === "valid" ? parsedGroup.groupId : null;
+  const state = useDashboardState(rawGroupId);
 
-  const [keyword, setKeyword] = useState("");
-  const [todayYmd, setTodayYmd] = useState(() => getVietnamDateOffset(0));
-
-  const { data, isPending, isFetching, isError, error, refetch } = useDashboard(
-    selectedGroupId,
-    parsedGroup.kind !== "invalid",
-  );
-
-  const isUnauthorized =
-    error instanceof ApiError &&
-    (error.status === 401 || error.code === "UNAUTHORIZED");
-
-  const isGroupAccessError =
-    error instanceof ApiError &&
-    (error.status === 404 ||
-      error.status === 400 ||
-      error.code === "NOT_FOUND" ||
-      error.code === "BAD_REQUEST");
-
-  if (parsedGroup.kind === "invalid") {
+  if (state.parsedGroup.kind === "invalid") {
     return (
       <DashboardFallbackShell>
         <DashboardErrorState
           message="Mã nhóm trên đường dẫn không hợp lệ."
           showResetGroupLink
+          onResetGroup={state.handleResetGroup}
         />
       </DashboardFallbackShell>
     );
   }
 
-  if (isPending || isUnauthorized) {
+  const isInitialLoading =
+    (state.groupsQuery.isPending && !state.groupsQuery.data) ||
+    (state.shouldLoadDashboard &&
+      state.dashboardQuery.isPending &&
+      !state.dashboardQuery.data);
+
+  if (state.isUnauthorized || isInitialLoading) {
     return <DashboardSkeleton />;
   }
 
-  if (isError && !data) {
+  if (state.groupsQuery.isError && !state.groupsQuery.data) {
     return (
       <DashboardFallbackShell>
         <DashboardErrorState
-          message={errorMessage(error)}
-          showResetGroupLink={selectedGroupId !== null && isGroupAccessError}
-          isRetrying={isFetching}
-          onRetry={() => {
-            void refetch();
-          }}
+          message={errorMessage(state.groupsQuery.error)}
+          isRetrying={state.groupsQuery.isFetching}
+          onRetry={state.handleRefresh}
         />
       </DashboardFallbackShell>
     );
   }
 
-  if (!data) {
-    return <DashboardSkeleton />;
-  }
-
-  if (data.groups.length === 0 && selectedGroupId === null) {
+  if (state.selectedGroupId === null && state.groups.length === 0) {
     return (
       <DashboardFallbackShell description="Tổng hợp nhiệm vụ được phân công và các buổi họp sắp tới từ các nhóm bạn tham gia.">
         <DashboardNoGroupEmpty />
@@ -113,78 +64,64 @@ export function DashboardView({ rawGroupId }: DashboardViewProps) {
     );
   }
 
-  const selectedGroup =
-    selectedGroupId !== null
-      ? (data.groups.find((group) => group.id === selectedGroupId) ?? {
-          id: selectedGroupId,
-          name: `Nhóm #${selectedGroupId}`,
-        })
-      : null;
-
-  const hasKeyword = keyword.trim() !== "";
-  const visibleTasks = data.assignedTasks.filter((task) =>
-    matchesKeyword(keyword, task.title, task.description, task.groupName),
-  );
-  const visibleDeadlines = data.upcomingDeadlines.filter((task) =>
-    matchesKeyword(keyword, task.title, task.groupName),
-  );
-  const visibleMeetings = data.upcomingMeetings.filter((meeting) =>
-    matchesKeyword(keyword, meeting.title, meeting.groupName),
-  );
-
-  const handleGroupChange = (nextGroupId: number | null) => {
-    router.push(
-      nextGroupId === null ? "/dashboard" : `/dashboard?group=${nextGroupId}`,
+  if (state.dashboardQuery.isError && !state.dashboardQuery.data) {
+    return (
+      <DashboardFallbackShell>
+        <DashboardErrorState
+          message={errorMessage(state.dashboardQuery.error)}
+          showResetGroupLink={state.selectedGroupId !== null && state.isGroupAccessError}
+          onResetGroup={state.handleResetGroup}
+          isRetrying={state.dashboardQuery.isFetching}
+          onRetry={state.handleRefresh}
+        />
+      </DashboardFallbackShell>
     );
-  };
+  }
 
-  const handleRefresh = () => {
-    setTodayYmd(getVietnamDateOffset(0));
-    void refetch();
-  };
+  const dashboard = state.dashboardQuery.data;
+  if (!dashboard) {
+    return <DashboardSkeleton />;
+  }
 
   return (
     <div className="flex flex-col gap-margin">
       <DashboardToolbar
-        groups={data.groups}
-        selectedGroup={selectedGroup}
-        keyword={keyword}
-        isFetching={isFetching}
-        onGroupChange={handleGroupChange}
-        onKeywordChange={setKeyword}
-        onRefresh={handleRefresh}
+        groups={state.groups}
+        selectedGroup={state.selectedGroup}
+        isFetching={state.isFetching}
+        onGroupChange={state.handleGroupChange}
+        onResetGroup={state.handleResetGroup}
+        onRefresh={state.handleRefresh}
       />
 
-      {isError ? (
+      {state.refreshError ? (
         <DashboardRefreshErrorBanner
-          message={errorMessage(error)}
-          isFetching={isFetching}
-          onRetry={handleRefresh}
+          message={errorMessage(state.refreshError)}
+          isFetching={state.isFetching}
+          onRetry={state.handleRefresh}
         />
       ) : null}
 
       <div className="grid grid-cols-1 items-start gap-margin lg:grid-cols-12">
         <div className="lg:col-span-8">
           <DashboardTasksSection
-            tasks={visibleTasks}
-            totalCount={data.assignedTasks.length}
-            selectedGroupName={selectedGroup?.name ?? null}
-            todayYmd={todayYmd}
-            hasKeyword={hasKeyword}
-            onClearKeyword={() => setKeyword("")}
+            tasksPage={dashboard.tasks}
+            selectedGroupName={state.selectedGroup?.name ?? null}
+            todayYmd={state.todayYmd}
+            isFetching={state.dashboardQuery.isFetching}
+            onPageChange={state.handlePageChange}
+            onResetGroup={state.handleResetGroup}
           />
         </div>
 
         <div className="flex flex-col gap-margin lg:col-span-4">
           <DashboardDeadlinesSection
-            items={visibleDeadlines}
-            todayYmd={todayYmd}
-            hasKeyword={hasKeyword}
+            deadlines={dashboard.upcomingDeadlines}
+            todayYmd={state.todayYmd}
           />
           <DashboardMeetingsSection
-            meetings={visibleMeetings}
-            todayYmd={todayYmd}
-            hasKeyword={hasKeyword}
+            meetings={dashboard.upcomingMeetings}
+            todayYmd={state.todayYmd}
           />
         </div>
       </div>

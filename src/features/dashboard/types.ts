@@ -1,4 +1,6 @@
-export type DashboardTaskStatus = "TODO" | "IN_PROGRESS" | "DONE";
+import type { Page } from "@/lib/api-types";
+
+export type DashboardTaskStatus = "TODO" | "IN_PROGRESS";
 
 export type DashboardMeetingStatus = "VOTING" | "CONFIRMED";
 
@@ -9,10 +11,9 @@ export type DashboardGroupOption = {
 
 export type DashboardTaskItem = {
   id: number;
+  title: string;
   groupId: number;
   groupName: string;
-  title: string;
-  description: string | null;
   status: DashboardTaskStatus;
   dueDate: string;
 };
@@ -26,14 +27,24 @@ export type DashboardMeetingItem = {
   confirmedStartTime: string | null;
   confirmedEndTime: string | null;
   externalLink: string | null;
+  hasMyVote: boolean;
+};
+
+export type DashboardSectionList<T> = {
+  items: T[];
+  totalItems: number;
 };
 
 export type DashboardData = {
-  selectedGroupId: number | null;
-  groups: DashboardGroupOption[];
-  assignedTasks: DashboardTaskItem[];
-  upcomingDeadlines: DashboardTaskItem[];
-  upcomingMeetings: DashboardMeetingItem[];
+  tasks: Page<DashboardTaskItem>;
+  upcomingDeadlines: DashboardSectionList<DashboardTaskItem>;
+  upcomingMeetings: DashboardSectionList<DashboardMeetingItem>;
+};
+
+export type DashboardQuery = {
+  groupId?: number | null;
+  page?: number;
+  size?: number;
 };
 
 export type ParsedGroupParam =

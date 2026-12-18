@@ -5,33 +5,29 @@ import {
   Filter,
   FolderKanban,
   RefreshCw,
-  Search,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import type { DashboardGroupOption } from "@/features/dashboard/types";
 
 type DashboardToolbarProps = {
   groups: DashboardGroupOption[];
   selectedGroup: DashboardGroupOption | null;
-  keyword: string;
   isFetching: boolean;
   onGroupChange: (groupId: number | null) => void;
-  onKeywordChange: (keyword: string) => void;
+  onResetGroup: () => void;
   onRefresh: () => void;
 };
 
-/** Thanh tiêu đề, chọn nhóm lọc, tìm nhanh và ngữ cảnh bộ lọc đang áp dụng. */
+/** Thanh tiêu đề, chọn nhóm lọc, làm mới và ngữ cảnh bộ lọc đang áp dụng. */
 export function DashboardToolbar({
   groups,
   selectedGroup,
-  keyword,
   isFetching,
   onGroupChange,
-  onKeywordChange,
+  onResetGroup,
   onRefresh,
 }: DashboardToolbarProps) {
   const handleSelectChange = (value: string) => {
@@ -55,8 +51,8 @@ export function DashboardToolbar({
           </p>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative w-full sm:w-56">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
             <select
               aria-label="Lọc theo nhóm"
               value={selectedGroup ? String(selectedGroup.id) : ""}
@@ -76,36 +72,19 @@ export function DashboardToolbar({
             />
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-secondary-text"
-                aria-hidden="true"
-              />
-              <Input
-                type="search"
-                aria-label="Tìm nhanh nhiệm vụ hoặc cuộc họp"
-                placeholder="Tìm nhanh..."
-                value={keyword}
-                onChange={(event) => onKeywordChange(event.target.value)}
-                className="pl-9"
-              />
-            </div>
-
-            <Button
-              variant="secondary"
-              onClick={onRefresh}
-              disabled={isFetching}
-              aria-label="Làm mới dữ liệu"
-              title="Làm mới dữ liệu"
-              className="w-10 shrink-0 px-0"
-            >
-              <RefreshCw
-                className={`size-4 ${isFetching ? "animate-spin" : ""}`}
-                aria-hidden="true"
-              />
-            </Button>
-          </div>
+          <Button
+            variant="secondary"
+            onClick={onRefresh}
+            disabled={isFetching}
+            aria-label="Làm mới dữ liệu"
+            title="Làm mới dữ liệu"
+            className="w-10 shrink-0 px-0"
+          >
+            <RefreshCw
+              className={`size-4 ${isFetching ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+          </Button>
         </div>
       </div>
 
@@ -126,6 +105,7 @@ export function DashboardToolbar({
             </Badge>
             <Link
               href="/dashboard"
+              onClick={onResetGroup}
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-label-sm text-secondary-text transition-colors hover:bg-background hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container/30"
             >
               <X className="size-3.5" aria-hidden="true" />

@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { TASK_STATUS_LABELS } from "@/features/dashboard/format";
 import type { DashboardTaskStatus } from "@/features/dashboard/types";
@@ -13,18 +12,9 @@ export function DashboardTaskStatusBadge({
 }: DashboardTaskStatusBadgeProps) {
   const label = TASK_STATUS_LABELS[status];
 
-  if (status === "TODO") {
-    return <Badge tone="neutral">{label}</Badge>;
-  }
-
-  if (status === "IN_PROGRESS") {
-    return <Badge tone="info">{label}</Badge>;
-  }
-
   return (
-    <span className="inline-flex items-center gap-1 rounded-md border border-primary-fixed bg-primary-subtle px-2 py-0.5 text-label-sm text-primary">
-      <Check className="size-3.5 shrink-0" aria-hidden="true" />
+    <Badge tone={status === "IN_PROGRESS" ? "info" : "neutral"}>
       {label}
-    </span>
+    </Badge>
   );
 }
