@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { ApiError } from "@/lib/api-client";
 import { flattenMessages, useGroupMessages, useSendMessage } from "../hooks";
 import { useChatRealtime } from "../realtime";
+import type { SummaryTopic } from "../types";
+import { AiSummaryPanel } from "./ai-summary-panel";
+import { AiSummaryToggle } from "./ai-summary-toggle";
 import { MessageComposer } from "./message-composer";
 import { MessageList } from "./message-list";
+
+const GROUP_CHAT_TOPIC: SummaryTopic = { sourceType: "GROUP_CHAT" };
 
 type ChatViewProps = {
   groupId: string;
@@ -22,6 +27,9 @@ export function ChatView({
   onGroupGone,
 }: ChatViewProps) {
   const [scrollToBottomSignal, setScrollToBottomSignal] = useState(0);
+  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
+  const [hasSummaryResult, setHasSummaryResult] = useState(false);
+  const summaryPanelId = useId();
   const {
     data,
     error,
@@ -58,19 +66,37 @@ export function ChatView({
     }
   }
 
+  function closeSummary() {
+    setIsSummaryOpen(false);
+    setHasSummaryResult(false);
+  }
+
+  function handleSummaryNotFound() {
+    closeSummary();
+    onGroupGone();
+  }
+
   return (
     <section
       aria-label="Nhắn tin nhóm"
       className="flex h-full min-h-[400px] flex-col overflow-hidden rounded-lg border border-border bg-surface"
     >
-      <header className="border-b border-border px-4 py-3 md:px-5 md:py-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-headline-md text-primary-text">Nhắn tin nhóm</h1>
-          <Badge tone="info">Kênh chung</Badge>
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3 md:px-5 md:py-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-headline-md text-primary-text">Nhắn tin nhóm</h1>
+            <Badge tone="info">Kênh chung</Badge>
+          </div>
+          <p className="mt-0.5 break-words text-body-md text-secondary-text">
+            Kênh trao đổi chung của nhóm {groupName}
+          </p>
         </div>
-        <p className="mt-0.5 break-words text-body-md text-secondary-text">
-          Kênh trao đổi chung của nhóm {groupName}
-        </p>
+        <AiSummaryToggle
+          isOpen={isSummaryOpen}
+          hasResult={hasSummaryResult}
+          panelId={summaryPanelId}
+          onOpen={() => setIsSummaryOpen(true)}
+        />
       </header>
 
       {realtime.status === "reconnecting" && (
@@ -83,25 +109,40 @@ export function ChatView({
         </div>
       )}
 
-      <MessageList
-        messages={messages}
-        currentUserId={currentUserId}
-        isLoading={isPending}
-        isError={isError && !isFetchNextPageError}
-        error={error}
-        isRetrying={isFetching && !isFetchingNextPage}
-        onRetry={() => void refetch()}
-        hasNextPage={Boolean(hasNextPage)}
-        isFetchingNextPage={isFetchingNextPage}
-        isFetchNextPageError={isFetchNextPageError}
-        fetchNextPageError={isFetchNextPageError ? error : null}
-        onLoadMore={() => {
-          if (!isFetchingNextPage) void fetchNextPage();
-        }}
-        scrollToBottomSignal={scrollToBottomSignal}
-      />
+      <div className="relative flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <MessageList
+            messages={messages}
+            currentUserId={currentUserId}
+            isLoading={isPending}
+            isError={isError && !isFetchNextPageError}
+            error={error}
+            isRetrying={isFetching && !isFetchingNextPage}
+            onRetry={() => void refetch()}
+            hasNextPage={Boolean(hasNextPage)}
+            isFetchingNextPage={isFetchingNextPage}
+            isFetchNextPageError={isFetchNextPageError}
+            fetchNextPageError={isFetchNextPageError ? error : null}
+            onLoadMore={() => {
+              if (!isFetchingNextPage) void fetchNextPage();
+            }}
+            scrollToBottomSignal={scrollToBottomSignal}
+          />
 
-      <MessageComposer isSending={sendMutation.isPending} onSend={handleSend} />
+          <MessageComposer isSending={sendMutation.isPending} onSend={handleSend} />
+        </div>
+
+        {isSummaryOpen && (
+          <AiSummaryPanel
+            id={summaryPanelId}
+            groupId={groupId}
+            topic={GROUP_CHAT_TOPIC}
+            onClose={closeSummary}
+            onResultChange={setHasSummaryResult}
+            onNotFound={handleSummaryNotFound}
+          />
+        )}
+      </div>
     </section>
   );
 }
