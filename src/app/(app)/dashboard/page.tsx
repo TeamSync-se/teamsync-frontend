@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+import { DashboardView } from "@/features/dashboard/components/dashboard-view";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-export default function DashboardPage() {
-  return <PagePlaceholder title="Dashboard" description="Prototype 7.1 — chưa làm." />;
+export default async function DashboardPage({
+  searchParams,
+}: PageProps<"/dashboard">) {
+  const resolvedSearchParams = await searchParams;
+  const rawGroup = Array.isArray(resolvedSearchParams.group)
+    ? resolvedSearchParams.group[0]
+    : resolvedSearchParams.group;
+
+  return <DashboardView rawGroupId={rawGroup} />;
 }
