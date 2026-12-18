@@ -2,11 +2,9 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  TaskDetailDiscussionPlaceholder,
-  TaskDetailSkeleton,
-} from "@/features/tasks/components/task-detail-discussion-placeholder";
+import { Card } from "@/components/ui/card";
 import { TaskDetailInfoCard } from "@/features/tasks/components/task-detail-info-card";
 import { TasksErrorState } from "@/features/tasks/components/tasks-error-state";
 import { isNotFoundApiError } from "@/features/tasks/create-task-errors";
@@ -17,10 +15,16 @@ import { ApiError } from "@/lib/api-client";
 type TaskDetailViewProps = {
   rawGroupId: string;
   rawTaskId: string;
+  /** Khung thảo luận cột phải (ghép ở tầng route). */
+  discussion?: ReactNode;
 };
 
 /** Màn hình chi tiết nhiệm vụ (6.2 — `/groups/[groupId]/tasks/[taskId]`). */
-export function TaskDetailView({ rawGroupId, rawTaskId }: TaskDetailViewProps) {
+export function TaskDetailView({
+  rawGroupId,
+  rawTaskId,
+  discussion,
+}: TaskDetailViewProps) {
   const groupId = parsePositiveIntId(rawGroupId);
   const taskId = parsePositiveIntId(rawTaskId);
 
@@ -49,6 +53,7 @@ export function TaskDetailView({ rawGroupId, rawTaskId }: TaskDetailViewProps) {
       key={`${groupId}-${taskId}`}
       groupId={groupId}
       taskId={taskId}
+      discussion={discussion}
     />
   );
 }
@@ -56,9 +61,11 @@ export function TaskDetailView({ rawGroupId, rawTaskId }: TaskDetailViewProps) {
 function TaskDetailContent({
   groupId,
   taskId,
+  discussion,
 }: {
   groupId: number;
   taskId: number;
+  discussion?: ReactNode;
 }) {
   const tasksPath = `/groups/${groupId}/tasks`;
   const detailQuery = useTaskDetail(groupId, taskId);
@@ -131,9 +138,35 @@ function TaskDetailContent({
             key={`${detail.groupId}-${detail.id}`}
             task={detail}
           />
-          <TaskDetailDiscussionPlaceholder />
+          {discussion && <div className="lg:col-span-5">{discussion}</div>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Khung xương đang tải cho màn hình chi tiết nhiệm vụ (6.2). */
+function TaskDetailSkeleton() {
+  return (
+    <div
+      className="grid gap-gutter lg:grid-cols-12"
+      aria-busy="true"
+      aria-label="Đang tải chi tiết nhiệm vụ"
+    >
+      <Card className="flex flex-col gap-4 p-5 lg:col-span-7">
+        <div className="h-7 w-3/4 animate-pulse rounded-md bg-surface-container" />
+        <div className="h-24 w-full animate-pulse rounded-md bg-surface-container" />
+        <div className="grid gap-4 rounded-lg bg-surface-container-low p-4 sm:grid-cols-2">
+          <div className="h-12 animate-pulse rounded-md bg-surface-container" />
+          <div className="h-12 animate-pulse rounded-md bg-surface-container" />
+          <div className="h-12 animate-pulse rounded-md bg-surface-container" />
+          <div className="h-12 animate-pulse rounded-md bg-surface-container" />
+        </div>
+      </Card>
+      <Card className="flex flex-col gap-3 p-5 lg:col-span-5">
+        <div className="h-6 w-48 animate-pulse rounded-md bg-surface-container" />
+        <div className="h-36 w-full animate-pulse rounded-md bg-surface-container" />
+      </Card>
     </div>
   );
 }

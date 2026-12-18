@@ -23,6 +23,8 @@ type ResourceDetailViewProps = {
   rawResourceId: string;
   /** Hiện khi nhóm không còn hoặc `groupId` sai định dạng; tầng route truyền vào. */
   groupNotFound: ReactNode;
+  /** Khung thảo luận cột phải (ghép ở tầng route). */
+  discussion?: ReactNode;
 };
 
 /** Màn hình chi tiết tài nguyên (4.3 — `/groups/[groupId]/resources/[resourceId]`), phần thông tin tệp. */
@@ -30,6 +32,7 @@ export function ResourceDetailView({
   rawGroupId,
   rawResourceId,
   groupNotFound,
+  discussion,
 }: ResourceDetailViewProps) {
   const groupId = parsePositiveIntId(rawGroupId);
   const resourceId = parsePositiveIntId(rawResourceId);
@@ -53,6 +56,7 @@ export function ResourceDetailView({
           groupId={groupId}
           resourceId={resourceId}
           groupNotFound={groupNotFound}
+          discussion={discussion}
         />
       )}
     </div>
@@ -63,10 +67,12 @@ function ResourceDetailContent({
   groupId,
   resourceId,
   groupNotFound,
+  discussion,
 }: {
   groupId: number;
   resourceId: number;
   groupNotFound: ReactNode;
+  discussion?: ReactNode;
 }) {
   const resourceQuery = useResource(groupId, resourceId);
   const currentUserQuery = useCurrentUser();
@@ -108,6 +114,7 @@ function ResourceDetailContent({
             currentUserId={currentUserQuery.data?.id ?? null}
           />
         </div>
+        {discussion && <div className="lg:col-span-2">{discussion}</div>}
       </div>
     </>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Client, type StompSubscription } from "@stomp/stompjs";
 import { type InfiniteData, useQueryClient } from "@tanstack/react-query";
 import { ApiError, redirectToLogin } from "@/lib/api-client";
@@ -21,6 +21,19 @@ type UseChatRealtimeOptions = {
   onGroupGone: () => void;
 };
 
+type UseGroupStompSyncOptions<T extends { id: number }> = {
+  destination: string;
+  queryKey: readonly unknown[];
+  parseFrame: (raw: unknown) => T | null;
+  fetchFirstPage: (signal: AbortSignal) => Promise<Page<T>>;
+  mergeFirstPage: (
+    old: InfiniteData<Page<T>>,
+    latestPage: Page<T>,
+  ) => InfiniteData<Page<T>>;
+  prependItem: (old: InfiniteData<Page<T>>, item: T) => InfiniteData<Page<T>>;
+  onNotFound: () => void;
+};
+
 const RECONNECT_DELAY_MS = 5000;
 const HEARTBEAT_MS = 10000;
 
@@ -34,7 +47,7 @@ export function getStompBrokerUrl(): string {
   return url.toString();
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
@@ -56,21 +69,34 @@ function isMessage(value: unknown): value is Message {
 }
 
 /**
- * Kết nối STOMP tới `/ws` và đăng ký `/topic/groups/{groupId}/messages`.
- * Tự động đồng bộ lại trang 0 sau khi kết nối lại thành công.
+ * Lõi kết nối STOMP tới `/ws`, đăng ký kênh nhóm, xử lý lỗi và đồng bộ lại trang 0 khi nối lại.
  */
-export function useChatRealtime(
-  groupId: string,
-  { onGroupGone }: UseChatRealtimeOptions,
-): { status: RealtimeStatus; errorMessage: string | null } {
+export function useGroupStompSync<T extends { id: number }>({
+  destination,
+  queryKey,
+  parseFrame,
+  fetchFirstPage,
+  mergeFirstPage,
+  prependItem,
+  onNotFound,
+}: UseGroupStompSyncOptions<T>): { status: RealtimeStatus; errorMessage: string | null } {
   const [status, setStatus] = useState<RealtimeStatus>("connecting");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const queryClient = useQueryClient();
-  const onGroupGoneRef = useRef(onGroupGone);
+
+  const parseFrameRef = useRef(parseFrame);
+  const fetchFirstPageRef = useRef(fetchFirstPage);
+  const mergeFirstPageRef = useRef(mergeFirstPage);
+  const prependItemRef = useRef(prependItem);
+  const onNotFoundRef = useRef(onNotFound);
 
   useEffect(() => {
-    onGroupGoneRef.current = onGroupGone;
-  }, [onGroupGone]);
+    parseFrameRef.current = parseFrame;
+    fetchFirstPageRef.current = fetchFirstPage;
+    mergeFirstPageRef.current = mergeFirstPage;
+    prependItemRef.current = prependItem;
+    onNotFoundRef.current = onNotFound;
+  }, [parseFrame, fetchFirstPage, mergeFirstPage, prependItem, onNotFound]);
 
   useEffect(() => {
     const initialToken = getAccessToken();
@@ -83,18 +109,17 @@ export function useChatRealtime(
     let shouldReconnect = true;
     let subscription: StompSubscription | null = null;
     let syncAbortController: AbortController | null = null;
-    const queryKey = chatMessagesKey(groupId);
-    const pendingMessages = new Map<number, Message>();
+    const pendingItems = new Map<number, T>();
 
-    function flushPendingMessages() {
-      if (isDisposed || !shouldReconnect || pendingMessages.size === 0) return;
-      queryClient.setQueryData<InfiniteData<Page<Message>>>(queryKey, (old) => {
+    function flushPendingItems() {
+      if (isDisposed || !shouldReconnect || pendingItems.size === 0) return;
+      queryClient.setQueryData<InfiniteData<Page<T>>>(queryKey, (old) => {
         if (!old) return old;
         let updated = old;
-        for (const message of [...pendingMessages.values()].sort((a, b) => a.id - b.id)) {
-          updated = prependMessage(updated, message);
+        for (const item of [...pendingItems.values()].sort((a, b) => a.id - b.id)) {
+          updated = prependItemRef.current(updated, item);
         }
-        pendingMessages.clear();
+        pendingItems.clear();
         return updated;
       });
     }
@@ -125,24 +150,22 @@ export function useChatRealtime(
         setErrorMessage(null);
 
         subscription?.unsubscribe();
-        subscription = client.subscribe(
-          `/topic/groups/${groupId}/messages`,
-          (frame) => {
-            if (isDisposed || !shouldReconnect) return;
-            let parsed: unknown;
-            try {
-              parsed = JSON.parse(frame.body);
-            } catch {
-              return;
-            }
-            if (!isMessage(parsed)) return;
-            pendingMessages.set(parsed.id, parsed);
-            // Hủy GET đang chạy trước khi ghi cache, tránh ghi đè mất tin STOMP.
-            if (queryClient.getQueryData(queryKey)) {
-              void queryClient.cancelQueries({ queryKey }).then(flushPendingMessages);
-            }
-          },
-        );
+        subscription = client.subscribe(destination, (frame) => {
+          if (isDisposed || !shouldReconnect) return;
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(frame.body);
+          } catch {
+            return;
+          }
+          const item = parseFrameRef.current(parsed);
+          if (!item) return;
+          pendingItems.set(item.id, item);
+          // Hủy GET đang chạy trước khi ghi cache, tránh ghi đè mất tin STOMP.
+          if (queryClient.getQueryData(queryKey)) {
+            void queryClient.cancelQueries({ queryKey }).then(flushPendingItems);
+          }
+        });
 
         // Đồng bộ trang 0 sau mọi lần kết nối (kể cả lần đầu): tin phát ra
         // trước lúc SUBSCRIBE (sau khi tải lịch sử hoặc lúc mất kết nối) không
@@ -150,31 +173,30 @@ export function useChatRealtime(
         syncAbortController?.abort();
         const controller = new AbortController();
         syncAbortController = controller;
-        void getMessages(groupId, 0, controller.signal)
+        void fetchFirstPageRef
+          .current(controller.signal)
           .then(async (latestPage) => {
             if (isDisposed || controller.signal.aborted || !shouldReconnect) return;
             await queryClient.cancelQueries({ queryKey });
             if (isDisposed || controller.signal.aborted || !shouldReconnect) return;
-            queryClient.setQueryData<InfiniteData<Page<Message>>>(
-              queryKey,
-              (old) => old
-                ? mergeFirstMessagesPage(old, latestPage)
+            queryClient.setQueryData<InfiniteData<Page<T>>>(queryKey, (old) =>
+              old
+                ? mergeFirstPageRef.current(old, latestPage)
                 : { pages: [latestPage], pageParams: [0] },
             );
-            flushPendingMessages();
+            flushPendingItems();
           })
           .catch((err: unknown) => {
             if (isDisposed || controller.signal.aborted || !shouldReconnect) return;
             if (err instanceof ApiError && err.status === 404) {
               shouldReconnect = false;
               void client.deactivate();
-              onGroupGoneRef.current();
+              onNotFoundRef.current();
               return;
             }
             // Nếu GET đồng bộ thất bại, dùng luồng tải lịch sử để hiện lỗi/thử lại.
-            void queryClient.invalidateQueries({ queryKey }).then(flushPendingMessages);
+            void queryClient.invalidateQueries({ queryKey }).then(flushPendingItems);
           });
-
       },
       onStompError: (frame) => {
         if (isDisposed) return;
@@ -188,13 +210,16 @@ export function useChatRealtime(
         if (code === "NOT_FOUND") {
           shouldReconnect = false;
           void client.deactivate();
-          onGroupGoneRef.current();
+          onNotFoundRef.current();
           return;
         }
         if (code === "INTERNAL_ERROR" || code === "BAD_REQUEST") {
-          setErrorMessage(frame.body.trim() || (code === "INTERNAL_ERROR"
-            ? "Máy chủ đang gặp sự cố."
-            : "Yêu cầu kết nối không hợp lệ."));
+          setErrorMessage(
+            frame.body.trim() ||
+              (code === "INTERNAL_ERROR"
+                ? "Máy chủ đang gặp sự cố."
+                : "Yêu cầu kết nối không hợp lệ."),
+          );
           setStatus("reconnecting");
         }
       },
@@ -218,7 +243,36 @@ export function useChatRealtime(
         void client.deactivate();
       }
     };
-  }, [groupId, queryClient]);
+  }, [destination, queryKey, queryClient]);
 
   return { status, errorMessage };
+}
+
+/**
+ * Kết nối STOMP tới `/ws` và đăng ký `/topic/groups/{groupId}/messages`.
+ * Tự động đồng bộ lại trang 0 sau khi kết nối lại thành công.
+ */
+export function useChatRealtime(
+  groupId: string,
+  { onGroupGone }: UseChatRealtimeOptions,
+): { status: RealtimeStatus; errorMessage: string | null } {
+  const queryKey = useMemo(() => chatMessagesKey(groupId), [groupId]);
+  const parseFrame = useCallback(
+    (raw: unknown): Message | null => (isMessage(raw) ? raw : null),
+    [],
+  );
+  const fetchFirstPage = useCallback(
+    (signal: AbortSignal) => getMessages(groupId, 0, signal),
+    [groupId],
+  );
+
+  return useGroupStompSync({
+    destination: `/topic/groups/${groupId}/messages`,
+    queryKey,
+    parseFrame,
+    fetchFirstPage,
+    mergeFirstPage: mergeFirstMessagesPage,
+    prependItem: prependMessage,
+    onNotFound: onGroupGone,
+  });
 }
