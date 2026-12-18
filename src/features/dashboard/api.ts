@@ -49,25 +49,25 @@ const MOCK_TASK_SPECS: ReadonlyArray<{
   { id: 122, group: GROUP_WEB, title: "Đóng gói tài liệu bàn giao nhóm Web", status: "TODO", dayOffset: 20 },
 ];
 
-function createMockTasks(): DashboardTaskItem[] {
+function createMockTasks(nowMs: number): DashboardTaskItem[] {
   return MOCK_TASK_SPECS.map((spec) => ({
     id: spec.id,
     title: spec.title,
     groupId: spec.group.id,
     groupName: spec.group.name,
     status: spec.status,
-    dueDate: getVietnamDateOffset(spec.dayOffset),
+    dueDate: getVietnamDateOffset(spec.dayOffset, nowMs),
   })).sort((a, b) => {
     const dueDiff = a.dueDate.localeCompare(b.dueDate);
     return dueDiff !== 0 ? dueDiff : a.id - b.id;
   });
 }
 
-function createMockMeetings(): DashboardMeetingItem[] {
-  const today = getVietnamDateOffset(0);
-  const tomorrow = getVietnamDateOffset(1);
-  const inTwoDays = getVietnamDateOffset(2);
-  const inThreeDays = getVietnamDateOffset(3);
+function createMockMeetings(nowMs: number): DashboardMeetingItem[] {
+  const today = getVietnamDateOffset(0, nowMs);
+  const tomorrow = getVietnamDateOffset(1, nowMs);
+  const inTwoDays = getVietnamDateOffset(2, nowMs);
+  const inThreeDays = getVietnamDateOffset(3, nowMs);
 
   return [
     {
@@ -174,6 +174,21 @@ function validatePagination(page: number, size: number): void {
   }
 }
 
+/**
+ * Kiểm tra cuộc họp còn hiệu lực trong khối "Cuộc họp sắp tới":
+ * - `VOTING`: luôn giữ.
+ * - `CONFIRMED`: chỉ giữ khi `confirmedEndTime` hợp lệ và lớn hơn `nowMs` (`confirmedEndTime > now`).
+ */
+function isUpcomingMeeting(
+  meeting: DashboardMeetingItem,
+  nowMs: number,
+): boolean {
+  if (meeting.status === "VOTING") return true;
+  if (!meeting.confirmedEndTime) return false;
+  const endMs = Date.parse(meeting.confirmedEndTime);
+  return !Number.isNaN(endMs) && endMs > nowMs;
+}
+
 /** Lấy danh sách nhóm người gọi đang tham gia từ `GET /api/groups` (BE #11). */
 export function getDashboardGroups(
   signal?: AbortSignal,
@@ -188,6 +203,7 @@ export function getDashboardGroups(
 export async function getDashboard(
   query: DashboardQuery = {},
   signal?: AbortSignal,
+  nowMs = Date.now(),
 ): Promise<DashboardData> {
   if (signal?.aborted) {
     throw new DOMException("Yêu cầu đã bị hủy", "AbortError");
@@ -210,7 +226,7 @@ export async function getDashboard(
   const matchesGroup = (itemGroupId: number) =>
     groupId === null || itemGroupId === groupId;
 
-  const filteredTasks = createMockTasks().filter((task) =>
+  const filteredTasks = createMockTasks(nowMs).filter((task) =>
     matchesGroup(task.groupId),
   );
   const totalTaskItems = filteredTasks.length;
@@ -218,13 +234,14 @@ export async function getDashboard(
     totalTaskItems === 0 ? 0 : Math.ceil(totalTaskItems / size);
   const start = page * size;
 
-  const deadlineCutoff = getVietnamDateOffset(3);
+  const deadlineCutoff = getVietnamDateOffset(3, nowMs);
   const matchedDeadlines = filteredTasks.filter(
     (task) => task.dueDate <= deadlineCutoff,
   );
 
-  const matchedMeetings = createMockMeetings().filter((meeting) =>
-    matchesGroup(meeting.groupId),
+  const matchedMeetings = createMockMeetings(nowMs).filter(
+    (meeting) =>
+      matchesGroup(meeting.groupId) && isUpcomingMeeting(meeting, nowMs),
   );
 
   return {

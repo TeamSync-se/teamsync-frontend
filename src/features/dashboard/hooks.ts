@@ -85,12 +85,16 @@ export function useDashboardState(rawGroupId?: string) {
     isUnauthorizedError(groupsQuery.error) ||
     isUnauthorizedError(dashboardQuery.error);
 
-  const isGroupAccessError =
+  const isNotFoundError =
     dashboardQuery.error instanceof ApiError &&
     (dashboardQuery.error.status === 404 ||
-      dashboardQuery.error.status === 400 ||
-      dashboardQuery.error.code === "NOT_FOUND" ||
-      dashboardQuery.error.code === "BAD_REQUEST");
+      dashboardQuery.error.code === "NOT_FOUND");
+
+  const isGroupAccessError =
+    isNotFoundError ||
+    (dashboardQuery.error instanceof ApiError &&
+      (dashboardQuery.error.status === 400 ||
+        dashboardQuery.error.code === "BAD_REQUEST"));
 
   const selectedGroup =
     selectedGroupId !== null
@@ -101,7 +105,9 @@ export function useDashboardState(rawGroupId?: string) {
       : null;
 
   const refreshError =
-    (dashboardQuery.isError && dashboardQuery.data ? dashboardQuery.error : null) ??
+    (dashboardQuery.isError && dashboardQuery.data && !isNotFoundError
+      ? dashboardQuery.error
+      : null) ??
     (groupsQuery.isError && groupsQuery.data ? groupsQuery.error : null);
 
   const handleGroupChange = (nextGroupId: number | null) => {
@@ -137,6 +143,7 @@ export function useDashboardState(rawGroupId?: string) {
     dashboardQuery,
     shouldLoadDashboard,
     isUnauthorized,
+    isNotFoundError,
     isGroupAccessError,
     refreshError,
     isFetching: groupsQuery.isFetching || dashboardQuery.isFetching,

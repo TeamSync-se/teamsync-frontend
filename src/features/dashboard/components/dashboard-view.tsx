@@ -1,10 +1,8 @@
 "use client";
 
 import { DashboardDeadlinesSection } from "@/features/dashboard/components/dashboard-deadlines-section";
-import {
-  DashboardErrorState,
-  DashboardFallbackShell,
-} from "@/features/dashboard/components/dashboard-error-state";
+import { DashboardErrorState } from "@/features/dashboard/components/dashboard-error-state";
+import { DashboardFallbackShell } from "@/features/dashboard/components/dashboard-fallback-shell";
 import { DashboardMeetingsSection } from "@/features/dashboard/components/dashboard-meetings-section";
 import { DashboardNoGroupEmpty } from "@/features/dashboard/components/dashboard-no-group-empty";
 import { DashboardRefreshErrorBanner } from "@/features/dashboard/components/dashboard-refresh-error-banner";
@@ -64,12 +62,18 @@ export function DashboardView({ rawGroupId }: DashboardViewProps) {
     );
   }
 
-  if (state.dashboardQuery.isError && !state.dashboardQuery.data) {
+  if (
+    state.dashboardQuery.isError &&
+    (state.isNotFoundError || !state.dashboardQuery.data)
+  ) {
     return (
       <DashboardFallbackShell>
         <DashboardErrorState
           message={errorMessage(state.dashboardQuery.error)}
-          showResetGroupLink={state.selectedGroupId !== null && state.isGroupAccessError}
+          showResetGroupLink={
+            state.isNotFoundError ||
+            (state.selectedGroupId !== null && state.isGroupAccessError)
+          }
           onResetGroup={state.handleResetGroup}
           isRetrying={state.dashboardQuery.isFetching}
           onRetry={state.handleRefresh}

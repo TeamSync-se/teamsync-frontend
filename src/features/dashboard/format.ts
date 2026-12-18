@@ -94,8 +94,13 @@ function parseYmdUtcMs(ymd: string): number | null {
 }
 
 /** Trả về ngày `yyyy-MM-dd` theo múi giờ Việt Nam (`Asia/Ho_Chi_Minh`) cộng thêm `daysAhead` ngày. */
-export function getVietnamDateOffset(daysAhead = 0): string {
-  const todayParts = vietnamCalendarFormatter.format(new Date()).split("-");
+export function getVietnamDateOffset(
+  daysAhead = 0,
+  nowMs = Date.now(),
+): string {
+  const todayParts = vietnamCalendarFormatter
+    .format(new Date(nowMs))
+    .split("-");
   const year = Number(todayParts[0]);
   const month = Number(todayParts[1]);
   const day = Number(todayParts[2]);

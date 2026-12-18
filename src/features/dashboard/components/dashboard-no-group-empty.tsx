@@ -23,14 +23,14 @@ export function DashboardNoGroupEmpty() {
           className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary-container px-4 text-label-md text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container/30"
         >
           <Users className="size-4" aria-hidden="true" />
-          Nhóm của tôi
+          Tạo nhóm
         </Link>
         <Link
           href="/invitations"
           className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-surface px-4 text-label-md text-primary-text transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container/30"
         >
           <Mail className="size-4" aria-hidden="true" />
-          Xem lời mời
+          Lời mời tham gia
         </Link>
       </div>
     </Card>
