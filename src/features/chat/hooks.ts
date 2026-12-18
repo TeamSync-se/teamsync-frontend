@@ -5,8 +5,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { Page } from "@/lib/api-types";
-import { getMessages, sendMessage } from "./api";
-import type { Message, SendMessageInput } from "./types";
+import { getMessages, requestSummary, sendMessage } from "./api";
+import type { Message, SendMessageInput, SummaryRequest } from "./types";
 
 export function chatMessagesKey(groupId: string) {
   return ["groups", groupId, "messages"] as const;
@@ -95,6 +95,16 @@ export function useSendMessage(groupId: string) {
         (old) => old && prependMessage(old, created),
       );
     },
+  });
+}
+
+/**
+ * Gọi AI tóm tắt trao đổi. Kết quả chỉ nằm trong state của mutation, không vào cache:
+ * khung tóm tắt bị gỡ (đóng khung, đổi thread, tải lại trang) là mất.
+ */
+export function useConversationSummary(groupId: string) {
+  return useMutation({
+    mutationFn: (input: SummaryRequest) => requestSummary(groupId, input),
   });
 }
 
