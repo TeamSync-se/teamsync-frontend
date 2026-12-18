@@ -56,6 +56,13 @@ export function transferLeader(
   );
 }
 
+export function removeMember(groupId: string, userId: number): Promise<void> {
+  return apiFetch<void>(
+    `/api/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}`,
+    { method: "DELETE" },
+  );
+}
+
 export function inviteMember(
   groupId: string,
   input: InviteMemberInput,

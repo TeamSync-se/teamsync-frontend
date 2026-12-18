@@ -9,10 +9,13 @@ import {
   getMyGroups,
   getMyInvitations,
   inviteMember,
+  removeMember,
   transferLeader,
   updateGroup,
 } from "./api";
 import type {
+  Group,
+  GroupMember,
   InviteMemberInput,
   ReceivedInvitation,
   UpdateGroupInput,
@@ -38,11 +41,16 @@ function handleGroupMutationError(
   // 404 có hai nghĩa, phân biệt bằng `detail` (groups.md mục 12).
   if (error.status === 404 && error.message === "Không tìm thấy thành viên") {
     queryClient.invalidateQueries({ queryKey: groupMembersKey(groupId) });
+    queryClient.invalidateQueries({ queryKey: groupKey(groupId), exact: true });
   } else if (error.status === 404) {
     // Nhóm không còn tồn tại hoặc không còn trong nhóm: xoá dữ liệu cũ rồi tải lại.
     queryClient.resetQueries({ queryKey: groupKey(groupId), exact: true });
   } else if (error.status === 403) {
     // Mất quyền Trưởng nhóm: tải lại thông tin nhóm để cập nhật vai trò.
+    queryClient.invalidateQueries({ queryKey: groupKey(groupId), exact: true });
+  } else if (error.status === 409 && error.code === "CANNOT_REMOVE_LEADER") {
+    // Vai trò đã thay đổi ở nơi khác: tải lại thành viên và nhóm để đồng bộ.
+    queryClient.invalidateQueries({ queryKey: groupMembersKey(groupId) });
     queryClient.invalidateQueries({ queryKey: groupKey(groupId), exact: true });
   }
 }
@@ -108,6 +116,39 @@ export function useInviteMember(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: InviteMemberInput) => inviteMember(groupId, input),
+    onError: (error) => handleGroupMutationError(error, queryClient, groupId),
+  });
+}
+
+export function useRemoveMember(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: number) => removeMember(groupId, userId),
+    onSuccess: (_data, userId) => {
+      queryClient.setQueryData<GroupMember[]>(
+        groupMembersKey(groupId),
+        (old) => old?.filter((member) => member.userId !== userId),
+      );
+      queryClient.setQueryData<Group>(groupKey(groupId), (old) =>
+        old
+          ? { ...old, memberCount: Math.max(0, old.memberCount - 1) }
+          : old,
+      );
+      const numericGroupId = Number(groupId);
+      queryClient.setQueryData<Group[]>(GROUPS_KEY, (old) =>
+        old?.map((item) =>
+          item.id === numericGroupId
+            ? { ...item, memberCount: Math.max(0, item.memberCount - 1) }
+            : item,
+        ),
+      );
+      void queryClient.invalidateQueries({ queryKey: groupMembersKey(groupId) });
+      void queryClient.invalidateQueries({
+        queryKey: groupKey(groupId),
+        exact: true,
+      });
+      void queryClient.invalidateQueries({ queryKey: GROUPS_KEY, exact: true });
+    },
     onError: (error) => handleGroupMutationError(error, queryClient, groupId),
   });
 }
