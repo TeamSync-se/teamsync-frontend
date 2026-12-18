@@ -60,10 +60,10 @@ function MemberAction({
 
   return (
     <Button
-      variant="secondary"
+      variant="danger"
       disabled={removingDisabled}
       onClick={() => onRemove(member)}
-      className="h-8 px-3 text-label-sm text-error hover:bg-error-container/40"
+      className="h-8 px-3 text-label-sm"
     >
       <UserMinus className="size-4" aria-hidden="true" />
       Xóa khỏi nhóm
