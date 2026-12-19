@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Message } from "@/features/chat/types";
 
 const NEAR_BOTTOM_THRESHOLD_PX = 80;
@@ -79,6 +79,20 @@ export function useChatScroll({
     prevMessageCountRef.current = messages.length;
     prevLastMessageIdRef.current = lastMessageId;
   }, [currentUserId, isLoading, isFetchingNextPage, messages, scrollToBottomSignal]);
+
+  // Khung danh sách đổi kích thước (mở khung AI tóm tắt, ô nhập cao lên, đổi cỡ cửa sổ) mà
+  // `scrollTop` giữ nguyên nên lệch khỏi đáy; trước đó đang ở đáy thì cuộn lại xuống đáy.
+  // Danh sách chỉ được render khi đã tải xong và có tin nhắn.
+  const hasList = !isLoading && messages.length > 0;
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      if (wasNearBottomRef.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasList]);
 
   function triggerLoadMore() {
     const el = listRef.current;
