@@ -111,18 +111,6 @@ export function getVietnamDateOffset(
   return `${y}-${m}-${d}`;
 }
 
-/** Tạo chuỗi ISO 8601 UTC (`Z`) từ ngày `yyyy-MM-dd` và giờ/phút Việt Nam (`+07:00`). */
-export function buildVietnamUtcIso(
-  dateYmd: string,
-  hour: number,
-  minute: number,
-): string {
-  const hh = String(hour).padStart(2, "0");
-  const mm = String(minute).padStart(2, "0");
-  const isoWithOffset = `${dateYmd}T${hh}:${mm}:00+07:00`;
-  return new Date(isoWithOffset).toISOString().replace(/\.\d{3}Z$/, "Z");
-}
-
 /** Hiển thị ngày `yyyy-MM-dd` sang `dd/MM/yyyy` không qua `Date` UTC để tránh lệch ngày. */
 export function formatDueDate(dueDate: string): string {
   const match = DATE_ONLY_PATTERN.exec(dueDate);
