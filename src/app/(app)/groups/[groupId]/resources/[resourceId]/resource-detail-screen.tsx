@@ -3,12 +3,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useCurrentUser } from "@/features/auth/hooks";
-import { ThreadPanel } from "@/features/chat/components/thread-panel";
 import { groupKey } from "@/features/groups/hooks";
 import { ResourceDetailView } from "@/features/resources/components/resource-detail-view";
 import { parsePositiveIntId } from "@/features/resources/format";
 import { resourceKeys } from "@/features/resources/hooks";
 import { ResourcesGroupNotFound } from "../resources-group-not-found";
+import { ResourceDiscussion } from "./resource-discussion";
 
 export function ResourceDetailScreen({
   groupId,
@@ -33,10 +33,9 @@ export function ResourceDetailScreen({
 
   const discussion =
     parsedGroupId !== null && parsedResourceId !== null ? (
-      <ThreadPanel
-        groupId={String(parsedGroupId)}
-        targetType="RESOURCE"
-        targetId={parsedResourceId}
+      <ResourceDiscussion
+        groupId={parsedGroupId}
+        resourceId={parsedResourceId}
         currentUserId={currentUser?.id ?? 0}
         onNotFound={handleNotFound}
       />

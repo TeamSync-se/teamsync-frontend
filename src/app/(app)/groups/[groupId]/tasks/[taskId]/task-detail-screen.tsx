@@ -7,7 +7,7 @@ import { ThreadPanel } from "@/features/chat/components/thread-panel";
 import { groupKey } from "@/features/groups/hooks";
 import { TaskDetailView } from "@/features/tasks/components/task-detail-view";
 import { parsePositiveIntId } from "@/features/tasks/format";
-import { taskKeys } from "@/features/tasks/hooks";
+import { taskKeys, useTaskDetail } from "@/features/tasks/hooks";
 
 export function TaskDetailScreen({
   groupId,
@@ -20,6 +20,8 @@ export function TaskDetailScreen({
   const { data: currentUser } = useCurrentUser();
   const parsedGroupId = parsePositiveIntId(groupId);
   const parsedTaskId = parsePositiveIntId(taskId);
+  // Cùng query key với màn chi tiết nên dùng chung một lần gọi API; lấy tên cho dòng chủ đề tóm tắt.
+  const { data: task } = useTaskDetail(parsedGroupId, parsedTaskId);
 
   const handleNotFound = useCallback(() => {
     void queryClient.resetQueries({ queryKey: groupKey(groupId), exact: true });
@@ -39,6 +41,7 @@ export function TaskDetailScreen({
         groupId={String(parsedGroupId)}
         targetType="TASK"
         targetId={parsedTaskId}
+        summaryTitle={task?.title ?? "Nhiệm vụ"}
         currentUserId={currentUser?.id ?? 0}
         onNotFound={handleNotFound}
       />
