@@ -63,13 +63,21 @@ function setup() {
       } };
     }
   }
+  const shared = loadModule("../src/lib/stomp-client.ts", {
+    "@stomp/stompjs": { Client },
+    "@/lib/api-client": { redirectToLogin: () => { context.redirects++; } },
+    "@/lib/env": { getApiUrl: () => "https://teamsync.example" },
+    "@/lib/session": { getAccessToken: () => context.token, getSessionVersion: () => 1 },
+  });
+  const transport = new shared.SessionStompClient(1);
   const hook = loadModule("../src/features/chat/realtime.ts", {
     react: {
+      useMemo: (create) => create(), useCallback: (callback) => callback,
       useState: (value) => { const index = state.length; state.push(value); return [value, (next) => { state[index] = next; }]; },
       useRef: (value) => ({ current: value }),
       useEffect: (effect) => effects.push(effect),
     },
-    "@stomp/stompjs": { Client },
+    "@/lib/realtime": { useStompClient: () => transport },
     "@tanstack/react-query": { useQueryClient: () => queryClient },
     "@/lib/api-client": { ApiError: class extends Error {}, redirectToLogin: () => { context.redirects++; } },
     "@/lib/env": { getApiUrl: () => "https://teamsync.example" },

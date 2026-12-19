@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Client, type StompSubscription } from "@stomp/stompjs";
 import { type InfiniteData, useQueryClient } from "@tanstack/react-query";
-import { ApiError, redirectToLogin } from "@/lib/api-client";
+import { ApiError } from "@/lib/api-client";
 import type { Page } from "@/lib/api-types";
-import { getApiUrl } from "@/lib/env";
-import { getAccessToken } from "@/lib/session";
+import { useStompClient } from "@/lib/realtime";
+import type { RealtimeStatus } from "@/lib/stomp-client";
 import { getMessages } from "@/features/chat/api";
 import {
   chatMessagesKey,
@@ -15,7 +14,7 @@ import {
 } from "@/features/chat/hooks";
 import type { Message } from "@/features/chat/types";
 
-export type RealtimeStatus = "connecting" | "connected" | "reconnecting";
+export type { RealtimeStatus } from "@/lib/stomp-client";
 
 type UseChatRealtimeOptions = {
   onGroupGone: () => void;
@@ -33,19 +32,6 @@ type UseGroupStompSyncOptions<T extends { id: number }> = {
   prependItem: (old: InfiniteData<Page<T>>, item: T) => InfiniteData<Page<T>>;
   onNotFound: () => void;
 };
-
-const RECONNECT_DELAY_MS = 5000;
-const HEARTBEAT_MS = 10000;
-
-/**
- * Dựng địa chỉ WebSocket `/ws` từ `NEXT_PUBLIC_API_URL` (`http` → `ws`, `https` → `wss`).
- */
-export function getStompBrokerUrl(): string {
-  const url = new URL(getApiUrl());
-  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  url.pathname = `${url.pathname.replace(/\/+$/, "")}/ws`;
-  return url.toString();
-}
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -83,6 +69,7 @@ export function useGroupStompSync<T extends { id: number }>({
   const [status, setStatus] = useState<RealtimeStatus>("connecting");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const transport = useStompClient();
 
   const parseFrameRef = useRef(parseFrame);
   const fetchFirstPageRef = useRef(fetchFirstPage);
@@ -99,151 +86,78 @@ export function useGroupStompSync<T extends { id: number }>({
   }, [parseFrame, fetchFirstPage, mergeFirstPage, prependItem, onNotFound]);
 
   useEffect(() => {
-    const initialToken = getAccessToken();
-    if (!initialToken) {
-      redirectToLogin();
-      return;
-    }
-
-    let isDisposed = false;
-    let shouldReconnect = true;
-    let subscription: StompSubscription | null = null;
-    let syncAbortController: AbortController | null = null;
-    const pendingItems = new Map<number, T>();
-
-    function flushPendingItems() {
-      if (isDisposed || !shouldReconnect || pendingItems.size === 0) return;
+    let disposed = false;
+    let active = true;
+    let syncController: AbortController | null = null;
+    let unsubscribe = () => {};
+    const pending = new Map<number, T>();
+    const flush = () => {
+      if (disposed || !active || pending.size === 0) return;
       queryClient.setQueryData<InfiniteData<Page<T>>>(queryKey, (old) => {
         if (!old) return old;
         let updated = old;
-        for (const item of [...pendingItems.values()].sort((a, b) => a.id - b.id)) {
+        for (const item of [...pending.values()].sort((x, y) => x.id - y.id)) {
           updated = prependItemRef.current(updated, item);
         }
-        pendingItems.clear();
+        pending.clear();
         return updated;
       });
-    }
-
-    const client = new Client({
-      brokerURL: getStompBrokerUrl(),
-      reconnectDelay: RECONNECT_DELAY_MS,
-      heartbeatIncoming: HEARTBEAT_MS,
-      heartbeatOutgoing: HEARTBEAT_MS,
-      connectHeaders: {
-        Authorization: `Bearer ${initialToken}`,
-      },
-      beforeConnect: () => {
-        const latestToken = getAccessToken();
-        if (!latestToken) {
-          shouldReconnect = false;
-          void client.deactivate();
-          redirectToLogin();
-          return;
+    };
+    unsubscribe = transport.subscribe(destination, {
+      onMessage: (raw) => {
+        if (disposed || !active) return;
+        const item = parseFrameRef.current(raw);
+        if (!item) return;
+        pending.set(item.id, item);
+        if (queryClient.getQueryData(queryKey)) {
+          void queryClient.cancelQueries({ queryKey }).then(flush);
         }
-        client.connectHeaders = {
-          Authorization: `Bearer ${latestToken}`,
-        };
+      },
+      onStatus: (next, message) => {
+        if (disposed || !active) return;
+        if (next !== "connected") syncController?.abort();
+        setStatus(next);
+        setErrorMessage(message);
+      },
+      onNotFound: () => {
+        if (disposed || !active) return;
+        active = false;
+        syncController?.abort();
+        onNotFoundRef.current();
       },
       onConnect: () => {
-        if (isDisposed || !shouldReconnect) return;
-        setStatus("connected");
-        setErrorMessage(null);
-
-        subscription?.unsubscribe();
-        subscription = client.subscribe(destination, (frame) => {
-          if (isDisposed || !shouldReconnect) return;
-          let parsed: unknown;
-          try {
-            parsed = JSON.parse(frame.body);
-          } catch {
+        if (disposed || !active) return;
+        syncController?.abort();
+        const controller = new AbortController();
+        syncController = controller;
+        // Tải bù sau mọi lần kết nối; giữ các tin STOMP đến trong lúc GET chưa xong.
+        void fetchFirstPageRef.current(controller.signal).then(async (latest) => {
+          if (disposed || !active || controller.signal.aborted) return;
+          await queryClient.cancelQueries({ queryKey });
+          if (disposed || !active || controller.signal.aborted) return;
+          queryClient.setQueryData<InfiniteData<Page<T>>>(queryKey, (old) =>
+            old ? mergeFirstPageRef.current(old, latest) : { pages: [latest], pageParams: [0] },
+          );
+          flush();
+        }).catch((error: unknown) => {
+          if (disposed || !active || controller.signal.aborted) return;
+          if (error instanceof ApiError && error.status === 404) {
+            active = false;
+            unsubscribe();
+            onNotFoundRef.current();
             return;
           }
-          const item = parseFrameRef.current(parsed);
-          if (!item) return;
-          pendingItems.set(item.id, item);
-          // Hủy GET đang chạy trước khi ghi cache, tránh ghi đè mất tin STOMP.
-          if (queryClient.getQueryData(queryKey)) {
-            void queryClient.cancelQueries({ queryKey }).then(flushPendingItems);
-          }
+          void queryClient.invalidateQueries({ queryKey }).then(flush);
         });
-
-        // Đồng bộ trang 0 sau mọi lần kết nối (kể cả lần đầu): tin phát ra
-        // trước lúc SUBSCRIBE (sau khi tải lịch sử hoặc lúc mất kết nối) không
-        // được broker giữ lại. Giữ tin STOMP trong lúc chưa có cache để gộp sau.
-        syncAbortController?.abort();
-        const controller = new AbortController();
-        syncAbortController = controller;
-        void fetchFirstPageRef
-          .current(controller.signal)
-          .then(async (latestPage) => {
-            if (isDisposed || controller.signal.aborted || !shouldReconnect) return;
-            await queryClient.cancelQueries({ queryKey });
-            if (isDisposed || controller.signal.aborted || !shouldReconnect) return;
-            queryClient.setQueryData<InfiniteData<Page<T>>>(queryKey, (old) =>
-              old
-                ? mergeFirstPageRef.current(old, latestPage)
-                : { pages: [latestPage], pageParams: [0] },
-            );
-            flushPendingItems();
-          })
-          .catch((err: unknown) => {
-            if (isDisposed || controller.signal.aborted || !shouldReconnect) return;
-            if (err instanceof ApiError && err.status === 404) {
-              shouldReconnect = false;
-              void client.deactivate();
-              onNotFoundRef.current();
-              return;
-            }
-            // Nếu GET đồng bộ thất bại, dùng luồng tải lịch sử để hiện lỗi/thử lại.
-            void queryClient.invalidateQueries({ queryKey }).then(flushPendingItems);
-          });
-      },
-      onStompError: (frame) => {
-        if (isDisposed) return;
-        const code = frame.headers["message"];
-        if (code === "UNAUTHORIZED") {
-          shouldReconnect = false;
-          void client.deactivate();
-          redirectToLogin();
-          return;
-        }
-        if (code === "NOT_FOUND") {
-          shouldReconnect = false;
-          void client.deactivate();
-          onNotFoundRef.current();
-          return;
-        }
-        if (code === "INTERNAL_ERROR" || code === "BAD_REQUEST") {
-          setErrorMessage(
-            frame.body.trim() ||
-              (code === "INTERNAL_ERROR"
-                ? "Máy chủ đang gặp sự cố."
-                : "Yêu cầu kết nối không hợp lệ."),
-          );
-          setStatus("reconnecting");
-        }
-      },
-      onWebSocketClose: () => {
-        subscription = null;
-        syncAbortController?.abort();
-        if (isDisposed || !shouldReconnect) return;
-        setStatus("reconnecting");
       },
     });
-
-    client.activate();
-
     return () => {
-      isDisposed = true;
-      shouldReconnect = false;
-      syncAbortController?.abort();
-      try {
-        if (client.connected) subscription?.unsubscribe();
-      } finally {
-        void client.deactivate();
-      }
+      disposed = true;
+      active = false;
+      syncController?.abort();
+      unsubscribe();
     };
-  }, [destination, queryKey, queryClient]);
+  }, [destination, queryKey, queryClient, transport]);
 
   return { status, errorMessage };
 }
