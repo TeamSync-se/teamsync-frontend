@@ -1,20 +1,14 @@
-"use client";
-
-import { UserMinus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeaderCell,
   TableRow,
 } from "@/components/ui/table";
-import { initials } from "@/lib/initials";
 import type { GroupMember, GroupRole } from "../types";
-import { RoleBadge } from "./role-badge";
+import { GroupMemberCard } from "./group-member-card";
+import { GroupMemberRow } from "./group-member-row";
 
 type GroupMembersListProps = {
   members: GroupMember[];
@@ -24,46 +18,6 @@ type GroupMembersListProps = {
   removingDisabled: boolean;
   onRemove: (member: GroupMember) => void;
 };
-
-function MemberAvatar({ member }: { member: GroupMember }) {
-  const toneClass =
-    member.role === "LEADER"
-      ? "bg-primary-container text-on-primary"
-      : "border border-border bg-surface-container text-primary-text";
-
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex size-9 shrink-0 items-center justify-center rounded-lg text-label-md font-semibold ${toneClass}`}
-    >
-      {initials(member.fullName)}
-    </span>
-  );
-}
-
-function MemberAction({
-  member,
-  removingDisabled,
-  onRemove,
-}: {
-  member: GroupMember;
-  removingDisabled: boolean;
-  onRemove: (member: GroupMember) => void;
-}) {
-  if (member.role === "LEADER") return null;
-
-  return (
-    <Button
-      variant="danger"
-      disabled={removingDisabled}
-      onClick={() => onRemove(member)}
-      className="h-8 px-3 text-label-sm"
-    >
-      <UserMinus className="size-4" aria-hidden="true" />
-      Xóa khỏi nhóm
-    </Button>
-  );
-}
 
 export function GroupMembersList({
   members,
@@ -114,34 +68,14 @@ export function GroupMembersList({
               const isSelf =
                 currentUserId !== undefined && member.userId === currentUserId;
               return (
-                <TableRow key={member.userId}>
-                  <TableCell className="max-w-xs">
-                    <div className="flex items-center gap-3">
-                      <MemberAvatar member={member} />
-                      <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <span className="break-words text-label-md text-primary-text">
-                          {member.fullName}
-                        </span>
-                        {isSelf && <Badge>Bạn</Badge>}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="max-w-xs break-all text-secondary-text">
-                    {member.email}
-                  </TableCell>
-                  <TableCell>
-                    <RoleBadge role={member.role} />
-                  </TableCell>
-                  {isLeader && (
-                    <TableCell className="text-right">
-                      <MemberAction
-                        member={member}
-                        removingDisabled={removingDisabled}
-                        onRemove={onRemove}
-                      />
-                    </TableCell>
-                  )}
-                </TableRow>
+                <GroupMemberRow
+                  key={member.userId}
+                  member={member}
+                  isSelf={isSelf}
+                  isLeader={isLeader}
+                  removingDisabled={removingDisabled}
+                  onRemove={onRemove}
+                />
               );
             })}
           </TableBody>
@@ -153,32 +87,14 @@ export function GroupMembersList({
           const isSelf =
             currentUserId !== undefined && member.userId === currentUserId;
           return (
-            <div key={member.userId} className="flex flex-col gap-3 p-4">
-              <div className="flex items-start gap-3">
-                <MemberAvatar member={member} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="break-words text-label-md text-primary-text">
-                      {member.fullName}
-                    </p>
-                    {isSelf && <Badge>Bạn</Badge>}
-                  </div>
-                  <p className="mt-0.5 break-all text-body-md text-secondary-text">
-                    {member.email}
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <RoleBadge role={member.role} />
-                {isLeader && (
-                  <MemberAction
-                    member={member}
-                    removingDisabled={removingDisabled}
-                    onRemove={onRemove}
-                  />
-                )}
-              </div>
-            </div>
+            <GroupMemberCard
+              key={member.userId}
+              member={member}
+              isSelf={isSelf}
+              isLeader={isLeader}
+              removingDisabled={removingDisabled}
+              onRemove={onRemove}
+            />
           );
         })}
       </div>
