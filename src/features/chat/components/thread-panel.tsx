@@ -11,6 +11,9 @@ import {
 } from "../thread-hooks";
 import { useThreadRealtime } from "../thread-realtime";
 import type { ThreadTargetType } from "../thread-types";
+import { useAiSummaryState } from "../use-ai-summary-state";
+import { AiSummaryPanel } from "./ai-summary-panel";
+import { AiSummaryToggle } from "./ai-summary-toggle";
 import { ThreadComposer } from "./thread-composer";
 import { ThreadMessageList } from "./thread-message-list";
 
@@ -18,6 +21,8 @@ type ThreadPanelProps = {
   groupId: string;
   targetType: ThreadTargetType;
   targetId: number;
+  /** Tên tài nguyên hoặc nhiệm vụ, hiện ở dòng "Chủ đề: ..." của bản tóm tắt. */
+  summaryTitle: string;
   currentUserId: number;
   onNotFound: () => void;
   headerAction?: ReactNode;
@@ -27,11 +32,13 @@ export function ThreadPanel({
   groupId,
   targetType,
   targetId,
+  summaryTitle,
   currentUserId,
   onNotFound,
   headerAction,
 }: ThreadPanelProps) {
   const [scrollToBottomSignal, setScrollToBottomSignal] = useState(0);
+  const summary = useAiSummaryState();
   const {
     data,
     error,
@@ -71,10 +78,18 @@ export function ThreadPanel({
     }
   }
 
+  function handleSummaryNotFound() {
+    summary.close();
+    onNotFound();
+  }
+
   return (
     <section
       aria-label="Thảo luận"
-      className="flex h-[480px] flex-col overflow-hidden rounded-lg border border-border bg-surface lg:h-[560px]"
+      className={`flex flex-col overflow-hidden rounded-lg border border-border bg-surface ${
+        // Khung tóm tắt chiếm tối đa nửa khung; cao thêm để vẫn còn chỗ cho phản hồi.
+        summary.isOpen ? "h-[720px] lg:h-[800px]" : "h-[480px] lg:h-[560px]"
+      }`}
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -82,7 +97,15 @@ export function ThreadPanel({
           <h2 className="text-headline-sm text-primary-text">Thảo luận</h2>
           <Badge tone="neutral">{totalItems} phản hồi</Badge>
         </div>
-        {headerAction ? <div className="shrink-0">{headerAction}</div> : null}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <AiSummaryToggle
+            isOpen={summary.isOpen}
+            hasResult={summary.hasResult}
+            panelId={summary.panelId}
+            onOpen={summary.open}
+          />
+          {headerAction}
+        </div>
       </header>
 
       {realtime.status === "reconnecting" && (
@@ -93,6 +116,18 @@ export function ThreadPanel({
           {realtime.errorMessage && `${realtime.errorMessage} `}
           Mất kết nối, đang kết nối lại...
         </div>
+      )}
+
+      {summary.isOpen && (
+        <AiSummaryPanel
+          id={summary.panelId}
+          groupId={groupId}
+          topic={{ sourceType: "THREAD", targetType, targetId, title: summaryTitle }}
+          layout="stacked"
+          onClose={summary.close}
+          onResultChange={summary.setHasResult}
+          onNotFound={handleSummaryNotFound}
+        />
       )}
 
       <ThreadMessageList

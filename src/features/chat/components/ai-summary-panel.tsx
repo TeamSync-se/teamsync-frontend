@@ -10,10 +10,31 @@ import { AiSummaryError } from "./ai-summary-error";
 import { AiSummaryResult } from "./ai-summary-result";
 import { AiSummaryScopeForm } from "./ai-summary-scope-form";
 
+/**
+ * `column`: màn nhắn tin nhóm, từ `lg` là cột bên phải, dưới `lg` phủ lên khung tin nhắn.
+ * `stacked`: khung thread (đã là cột hẹp), xếp trên cùng khung ở mọi bề rộng như prototype 3.3,
+ * để danh sách phản hồi và ô nhập bên dưới vẫn dùng được (UC09 kịch bản 3a).
+ */
+type AiSummaryLayout = "column" | "stacked";
+
+const LAYOUT_CLASSES: Record<AiSummaryLayout, string> = {
+  column:
+    "absolute inset-0 z-10 flex flex-col bg-surface lg:static lg:z-auto lg:w-96 lg:shrink-0 lg:border-l lg:border-border",
+  stacked: "flex max-h-[50%] shrink-0 flex-col border-b border-border bg-surface",
+};
+
+// `stacked` không có chiều cao cố định (chỉ `max-h`): phần thân cao theo nội dung rồi tự cuộn,
+// không dùng `flex-1` vì basis 0 có thể làm phần thân co về 0.
+const BODY_CLASSES: Record<AiSummaryLayout, string> = {
+  column: "flex-1",
+  stacked: "",
+};
+
 type AiSummaryPanelProps = {
   id: string;
   groupId: string;
   topic: SummaryTopic;
+  layout?: AiSummaryLayout;
   onClose: () => void;
   /** Báo khung có đang hiện kết quả không, để nút ở đầu màn đổi thành "Đã tóm tắt". */
   onResultChange: (hasResult: boolean) => void;
@@ -27,13 +48,14 @@ function toSummarySource(topic: SummaryTopic): SummarySource {
 }
 
 /**
- * Khung AI tóm tắt dùng chung cho màn nhắn tin nhóm và khung thread. Từ `lg` là cột bên phải,
- * dưới `lg` phủ lên khung tin nhắn. Gỡ khung (đóng, đổi thread) là mất bản tóm tắt.
+ * Khung AI tóm tắt dùng chung cho màn nhắn tin nhóm và khung thread; bố cục theo `layout`.
+ * Gỡ khung (đóng, đổi thread) là mất bản tóm tắt.
  */
 export function AiSummaryPanel({
   id,
   groupId,
   topic,
+  layout = "column",
   onClose,
   onResultChange,
   onNotFound,
@@ -67,7 +89,7 @@ export function AiSummaryPanel({
     <aside
       id={id}
       aria-label="AI tóm tắt trao đổi"
-      className="absolute inset-0 z-10 flex flex-col bg-surface lg:static lg:z-auto lg:w-96 lg:shrink-0 lg:border-l lg:border-border"
+      className={LAYOUT_CLASSES[layout]}
     >
       <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h2 className="flex items-center gap-2 text-headline-sm text-primary-text">
@@ -84,7 +106,7 @@ export function AiSummaryPanel({
         </button>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <div className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-4 ${BODY_CLASSES[layout]}`}>
         <AiSummaryScopeForm
           scope={scope}
           isSummarizing={summarize.isPending}
