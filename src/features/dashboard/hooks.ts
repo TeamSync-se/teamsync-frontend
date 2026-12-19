@@ -49,7 +49,10 @@ export function useDashboard(
 }
 
 function isUnauthorizedError(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 401;
+  return (
+    error instanceof ApiError &&
+    (error.status === 401 || error.code === "UNAUTHORIZED")
+  );
 }
 
 /** Quản lý toàn bộ trạng thái lọc nhóm, phân trang và đồng bộ dữ liệu cho Dashboard. */
@@ -93,8 +96,9 @@ export function useDashboardState(rawGroupId?: string) {
   const isGroupAccessError =
     isNotFoundError ||
     (dashboardQuery.error instanceof ApiError &&
-      (dashboardQuery.error.status === 400 ||
-        dashboardQuery.error.code === "BAD_REQUEST"));
+      (dashboardQuery.error.code === "BAD_REQUEST" ||
+        (dashboardQuery.error.status === 400 &&
+          dashboardQuery.error.code !== "VALIDATION_ERROR")));
 
   const selectedGroup =
     selectedGroupId !== null
