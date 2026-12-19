@@ -19,7 +19,7 @@ QueryClient và transport cùng vòng đời phiên. `saveSession`/`clearSession
 ```powershell
 corepack pnpm lint
 corepack pnpm build
-node --test tests/session.test.mjs tests/chat-realtime.test.mjs tests/notifications.test.mjs tests/stomp-client.test.mjs
+node --test tests/session.test.mjs tests/chat-realtime.test.mjs tests/notifications.test.mjs tests/notification-item-recovery.test.mjs tests/stomp-client.test.mjs
 git diff --check
 ```
 
@@ -49,6 +49,8 @@ node --test tests/e2e/notifications-recovery.e2e.mjs tests/e2e/chat-thread-realt
 Các ca bao gồm tải/rỗng/lỗi, phân trang/bộ lọc, huy hiệu, đọc một mục/read-all, lỗi tải lại sau PATCH, điều hướng TASK/MEETING, đích sai, đích trùng URL, bấm đúp, đóng bảng khi đang PATCH, đổi tài khoản khi GET đang chờ, sự kiện trùng/đến muộn, mất/nối lại socket và bề rộng 360px.
 
 `notifications-recovery.e2e.mjs` kiểm tra hồi phục từng phần/toàn bộ của danh sách và số đếm sau PATCH, không làm sống lại cảnh báo cũ ở lỗi mới, đổi tài khoản khi PATCH chờ và STOMP trùng đến đồng thời read-all. `chat-thread-realtime.e2e.mjs` kiểm tra lọc đúng nhóm/loại đích/nhiệm vụ, đổi thread, POST/STOMP về lệch thứ tự, tải bù reconnect, vào lại nhóm sau NOT_FOUND và giữ kênh cá nhân khi rời chat. Unit transport cũng kiểm tra nhiều listener, cleanup cũ và trường hợp chỉ có một kênh bị từ chối.
+
+Các ca hồi phục từng mục kiểm tra 404 rồi được khôi phục quyền qua tải lại thủ công/STOMP, cùng lỗi đọc riêng được read-all hoàn tất. Chỉ GET danh sách bắt đầu sau lỗi mới được mở khóa hoặc xác nhận đã đọc; cache ghi thủ công, GET cũ trả muộn, GET lỗi hoặc không có mục không đủ để gỡ khóa. Lỗi loại đích/ID không hợp lệ được giữ riêng. Unit ở `notification-item-recovery.test.mjs` kiểm tra thứ tự request qua QueryClient thật.
 
 ## Tích hợp Spring Boot/PostgreSQL thật
 

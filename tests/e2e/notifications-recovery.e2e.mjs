@@ -23,6 +23,59 @@ test("FE #21 — hồi phục đồng bộ và cạnh tranh thao tác", { timeou
     });
   }
 
+  for (const recovery of ["manual", "STOMP"]) {
+    await scenario(`404 rồi khôi phục quyền qua ${recovery}: GET mới mở khóa, không tự PATCH lại`, async ({ page, state, emit }) => {
+      const saved = { ...state.items.find((item) => item.id === 544) };
+      const button = page.getByRole("button", { name: "Mở thông báo: Thông báo thử 544", exact: true });
+      state.patchStatus = 404;
+      await button.click();
+      await page.getByText("Thông báo không còn tồn tại hoặc bạn không thể truy cập. Danh sách đang được đồng bộ lại.", { exact: true }).waitFor();
+      await page.getByText(saved.content, { exact: true }).waitFor({ state: "hidden" });
+      if (recovery === "manual") {
+        const stillMissing = page.waitForResponse((response) => response.url().includes("/api/notifications?")
+          && new URL(response.url()).searchParams.get("size") === "20" && response.status() === 200);
+        await page.getByRole("button", { name: "Tải lại thông báo", exact: true }).click();
+        await stillMissing;
+      }
+      assert.equal(await button.count(), 0);
+      assert.equal(state.patches.length, 1, "không tự thử lại PATCH khi mục còn bị chặn");
+      state.patchStatus = 200; state.items.unshift(saved);
+      if (recovery === "manual") await page.getByRole("button", { name: "Tải lại thông báo", exact: true }).click();
+      else emit(saved);
+      await page.getByText(saved.content, { exact: true }).waitFor();
+      await waitFor(async () => !(await button.isDisabled()));
+      const item = page.getByRole("listitem").filter({ hasText: saved.content });
+      assert.equal(await item.getByRole("alert").count(), 0);
+      await page.getByText("Thông báo không còn tồn tại hoặc bạn không thể truy cập. Danh sách đang được đồng bộ lại.", { exact: true }).waitFor({ state: "hidden" });
+      assert.equal(state.patches.length, 1, "GET chỉ mở khóa, không tự đánh dấu đọc");
+      await button.click();
+      await page.waitForURL("**/groups/1/tasks/11");
+      assert.equal(state.patches.length, 2);
+      assert.ok(state.patches.every((patch) => patch.path === "/api/notifications/544/read"));
+    });
+  }
+
+  await scenario("read-all xóa lỗi đọc riêng đã hồi phục, vẫn giữ lỗi đích không hợp lệ", async ({ page, state }) => {
+    state.items.unshift(notification(999, { targetType: "UNKNOWN" }));
+    await page.getByRole("button", { name: "Tải lại thông báo", exact: true }).click();
+    await page.getByRole("button", { name: "Mở thông báo: Thông báo thử 999", exact: true }).click();
+    const invalidItem = page.getByRole("listitem").filter({ hasText: "Thông báo thử 999" });
+    await invalidItem.getByRole("alert").waitFor();
+    state.patchStatus = 500;
+    await page.getByRole("button", { name: "Mở thông báo: Thông báo thử 544", exact: true }).click();
+    const failedItem = page.getByRole("listitem").filter({ hasText: "Thông báo thử 544" });
+    await failedItem.getByRole("alert").waitFor();
+    state.patchStatus = 200;
+    await page.getByRole("button", { name: "Đánh dấu tất cả đã đọc", exact: true }).click();
+    await page.getByRole("button", { name: "Thông báo, 0 chưa đọc", exact: true }).waitFor();
+    await failedItem.getByText("Đã đọc", { exact: true }).waitFor();
+    await failedItem.getByRole("alert").waitFor({ state: "hidden" });
+    assert.equal(await failedItem.getByRole("button", { name: "Thử lại", exact: true }).count(), 0);
+    assert.equal(await failedItem.getByRole("button", { name: "Mở nội dung", exact: true }).count(), 0);
+    assert.match(await invalidItem.getByRole("alert").innerText(), /loại đích hoặc ID không hợp lệ/);
+    assert.deepEqual(state.patches.map((patch) => patch.path), ["/api/notifications/544/read", "/api/notifications/read-all"]);
+  });
+
   for (const firstRecovery of ["list", "count"]) {
     await scenario(`GET sau PATCH lỗi: chỉ xóa cảnh báo khi cả danh sách và count hồi phục (${firstRecovery} trước)`, async ({ page, state, emit }) => {
       state.failRefreshAfterPatch = true;
