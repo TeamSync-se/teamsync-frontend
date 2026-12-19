@@ -5,6 +5,8 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   label?: string;
   /** Thông báo lỗi tiếng Việt; có giá trị thì ô nhập chuyển sang kiểu lỗi. */
   error?: string;
+  /** Biểu tượng trang trí đặt trong ô nhập, sát mép trái (ví dụ kính lúp). */
+  leading?: ReactNode;
   /** Nội dung đặt trong ô nhập, sát mép phải (ví dụ nút hiện mật khẩu). */
   trailing?: ReactNode;
 };
@@ -12,6 +14,7 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> & {
 export function Input({
   label,
   error,
+  leading,
   trailing,
   id,
   className = "",
@@ -27,13 +30,21 @@ export function Input({
         </label>
       )}
       <div className="relative flex flex-col">
+        {leading && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-secondary-text"
+          >
+            {leading}
+          </div>
+        )}
         <input
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={errorId}
           className={`h-10 rounded-md border bg-surface px-3 text-body-md text-primary-text placeholder:text-secondary-text focus:outline-none focus:ring-2 focus:ring-primary-container/30 disabled:bg-background ${
             error ? "border-error" : "border-border focus:border-primary-container"
-          } ${trailing ? "pr-11" : ""} ${className}`}
+          } ${leading ? "pl-9" : ""} ${trailing ? "pr-11" : ""} ${className}`}
           {...props}
         />
         {trailing && (
