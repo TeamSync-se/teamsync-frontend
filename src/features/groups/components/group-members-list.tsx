@@ -50,13 +50,7 @@ function MemberAction({
   removingDisabled: boolean;
   onRemove: (member: GroupMember) => void;
 }) {
-  if (member.role === "LEADER") {
-    return (
-      <span className="text-label-sm italic text-secondary-text">
-        Chính bạn (Mặc định)
-      </span>
-    );
-  }
+  if (member.role === "LEADER") return null;
 
   return (
     <Button
