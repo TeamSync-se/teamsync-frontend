@@ -22,6 +22,14 @@ export function formatMessageTime(iso: string): string {
   return timeFormatter.format(date);
 }
 
+/** Thời điểm dạng `HH:mm dd/MM/yyyy` theo giờ Việt Nam, dùng cho phạm vi bản tóm tắt. */
+export function formatSummaryTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const [year, month, day] = dateKeyFormatter.format(date).split("-");
+  return `${timeFormatter.format(date)} ${day}/${month}/${year}`;
+}
+
 /** Khóa ngày YYYY-MM-DD theo múi giờ Asia/Ho_Chi_Minh để gom nhóm theo ngày. */
 export function getVietnamDateKey(isoOrDate: string | Date): string {
   const date = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
