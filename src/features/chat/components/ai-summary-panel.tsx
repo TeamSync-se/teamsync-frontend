@@ -1,7 +1,7 @@
 "use client";
 
 import { Sparkles, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useConversationSummary } from "@/features/chat/hooks";
 import { buildSummaryFrom, DEFAULT_SUMMARY_SCOPE } from "@/features/chat/summary-scope";
 import type { SummarySource, SummaryTopic } from "@/features/chat/types";
@@ -64,6 +64,18 @@ export function AiSummaryPanel({
   const summarize = useConversationSummary(groupId);
   // `isPending` chỉ đổi sau khi render lại; ref chặn bấm đúp gửi hai yêu cầu.
   const inFlightRef = useRef(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const outcomeRef = useRef<HTMLDivElement>(null);
+
+  // Có kết quả thì cuộn phần thân tới thẻ kết quả: phần chọn phạm vi phía trên chiếm chỗ, nhất là ở
+  // bố cục `stacked`, làm khuất phần lớn bản tóm tắt và `disclaimer` (QĐ09). Không tràn thì không cuộn.
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    const outcome = outcomeRef.current;
+    if (!summarize.data || !body || !outcome) return;
+    const offset = outcome.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    body.scrollTop += offset - parseFloat(getComputedStyle(body).paddingTop);
+  }, [summarize.data]);
 
   function handleSummarize() {
     if (inFlightRef.current) return;
@@ -106,7 +118,10 @@ export function AiSummaryPanel({
         </button>
       </header>
 
-      <div className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-4 ${BODY_CLASSES[layout]}`}>
+      <div
+        ref={bodyRef}
+        className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-4 ${BODY_CLASSES[layout]}`}
+      >
         <AiSummaryScopeForm
           scope={scope}
           isSummarizing={summarize.isPending}
@@ -114,7 +129,7 @@ export function AiSummaryPanel({
           onSubmit={handleSummarize}
         />
 
-        <div aria-live="polite" className="flex flex-col">
+        <div ref={outcomeRef} aria-live="polite" className="flex flex-col">
           {summarize.isPending && (
             <div role="status" aria-label="Đang tóm tắt" className="flex flex-col gap-3">
               <div className="h-5 w-1/2 animate-pulse rounded-md bg-surface-container-low" />
