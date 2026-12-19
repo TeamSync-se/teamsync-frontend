@@ -44,6 +44,7 @@ export async function notificationFixture(browser, options = {}) {
     if (url.pathname === "/api/users/me") return json({ id: account === "A" ? 1 : 2,
       fullName: `Tài khoản ${account}`, email: `${account}@example.test`, createdAt: stamp });
     if (url.pathname === "/api/groups") return json([{ id: 1, name: "Nhóm thử thông báo", myRole: "LEADER", memberCount: 2, createdAt: stamp }]);
+    if (url.pathname === "/api/dashboard") return json({ tasks: pageOf([]), upcomingDeadlines: { items: [], totalItems: 0 }, upcomingMeetings: { items: [], totalItems: 0 } });
     if (url.pathname === "/api/groups/1") return json({ id: 1, name: "Nhóm thử thông báo", description: null, myRole: "LEADER", memberCount: 2, createdAt: stamp });
     if (url.pathname === "/api/groups/1/tasks/11") return json({ id: 11, groupId: 1, title: "Đích nhiệm vụ thử", description: null,
       status: "TODO", dueDate: "2026-12-30", assignee: { id: 1, fullName: "Tài khoản A" }, creator: { id: 1, fullName: "Tài khoản A" }, createdAt: stamp, updatedAt: stamp });
