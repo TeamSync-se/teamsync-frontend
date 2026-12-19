@@ -1,7 +1,7 @@
 "use client";
 
 import { MessageSquare } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { ApiError } from "@/lib/api-client";
 import {
@@ -25,7 +25,6 @@ type ThreadPanelProps = {
   summaryTitle: string;
   currentUserId: number;
   onNotFound: () => void;
-  headerAction?: ReactNode;
 };
 
 export function ThreadPanel({
@@ -35,7 +34,6 @@ export function ThreadPanel({
   summaryTitle,
   currentUserId,
   onNotFound,
-  headerAction,
 }: ThreadPanelProps) {
   const [scrollToBottomSignal, setScrollToBottomSignal] = useState(0);
   const summary = useAiSummaryState();
@@ -97,15 +95,12 @@ export function ThreadPanel({
           <h2 className="text-headline-sm text-primary-text">Thảo luận</h2>
           <Badge tone="neutral">{totalItems} phản hồi</Badge>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <AiSummaryToggle
-            isOpen={summary.isOpen}
-            hasResult={summary.hasResult}
-            panelId={summary.panelId}
-            onOpen={summary.open}
-          />
-          {headerAction}
-        </div>
+        <AiSummaryToggle
+          isOpen={summary.isOpen}
+          hasResult={summary.hasResult}
+          panelId={summary.panelId}
+          onOpen={summary.open}
+        />
       </header>
 
       {realtime.status === "reconnecting" && (
