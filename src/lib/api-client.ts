@@ -1,5 +1,5 @@
 import { getApiUrl } from "@/lib/env";
-import { clearSession, getAccessToken } from "@/lib/session";
+import { clearSession, getAccessToken, getSessionVersion } from "@/lib/session";
 
 /** Lỗi của một trường trong form, backend trả trong `errors` khi `code` là `VALIDATION_ERROR`. */
 export type FieldError = {
@@ -137,6 +137,12 @@ export async function apiFetch<T>(
   { method = "GET", body, query, signal, auth = true }: ApiRequestOptions = {},
 ): Promise<T> {
   const token = auth ? getAccessToken() : null;
+  const version = auth ? getSessionVersion() : null;
+  const checkSession = () => {
+    if (auth && version !== getSessionVersion()) {
+      throw new DOMException("Phiên đăng nhập đã thay đổi", "AbortError");
+    }
+  };
   const isJsonBody = body !== undefined && !(body instanceof FormData);
   let response: Response;
   try {
@@ -155,6 +161,8 @@ export async function apiFetch<T>(
     throw new ApiError(0, NETWORK_ERROR_MESSAGE);
   }
 
+  // Phản hồi của tài khoản trước không được xóa cookie hoặc ghi cache phiên mới.
+  checkSession();
   if (!response.ok) {
     // `auth: false` giữ nguyên lỗi để form đăng nhập tự hiện (sai mật khẩu cũng là 401).
     if (auth && response.status === 401) redirectToLogin();
@@ -164,8 +172,11 @@ export async function apiFetch<T>(
   if (response.status === 204) return undefined as T;
 
   try {
-    return (await response.json()) as T;
+    const result = (await response.json()) as T;
+    checkSession();
+    return result;
   } catch {
+    checkSession();
     throw new ApiError(response.status, UNKNOWN_ERROR_MESSAGE);
   }
 }

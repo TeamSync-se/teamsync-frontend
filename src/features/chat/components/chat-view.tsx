@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { ApiError } from "@/lib/api-client";
 import { flattenMessages, useGroupMessages, useSendMessage } from "../hooks";
 import { useChatRealtime } from "../realtime";
 import type { SummaryTopic } from "../types";
+import { useAiSummaryState } from "../use-ai-summary-state";
 import { AiSummaryPanel } from "./ai-summary-panel";
 import { AiSummaryToggle } from "./ai-summary-toggle";
 import { MessageComposer } from "./message-composer";
@@ -27,9 +28,7 @@ export function ChatView({
   onGroupGone,
 }: ChatViewProps) {
   const [scrollToBottomSignal, setScrollToBottomSignal] = useState(0);
-  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
-  const [hasSummaryResult, setHasSummaryResult] = useState(false);
-  const summaryPanelId = useId();
+  const summary = useAiSummaryState();
   const {
     data,
     error,
@@ -66,13 +65,8 @@ export function ChatView({
     }
   }
 
-  function closeSummary() {
-    setIsSummaryOpen(false);
-    setHasSummaryResult(false);
-  }
-
   function handleSummaryNotFound() {
-    closeSummary();
+    summary.close();
     onGroupGone();
   }
 
@@ -92,10 +86,10 @@ export function ChatView({
           </p>
         </div>
         <AiSummaryToggle
-          isOpen={isSummaryOpen}
-          hasResult={hasSummaryResult}
-          panelId={summaryPanelId}
-          onOpen={() => setIsSummaryOpen(true)}
+          isOpen={summary.isOpen}
+          hasResult={summary.hasResult}
+          panelId={summary.panelId}
+          onOpen={summary.open}
         />
       </header>
 
@@ -132,13 +126,13 @@ export function ChatView({
           <MessageComposer isSending={sendMutation.isPending} onSend={handleSend} />
         </div>
 
-        {isSummaryOpen && (
+        {summary.isOpen && (
           <AiSummaryPanel
-            id={summaryPanelId}
+            id={summary.panelId}
             groupId={groupId}
             topic={GROUP_CHAT_TOPIC}
-            onClose={closeSummary}
-            onResultChange={setHasSummaryResult}
+            onClose={summary.close}
+            onResultChange={summary.setHasResult}
             onNotFound={handleSummaryNotFound}
           />
         )}

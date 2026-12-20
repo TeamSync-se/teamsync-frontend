@@ -4,9 +4,38 @@
  */
 export const SESSION_COOKIE = "teamsync_token";
 
+const SESSION_CHANGED = "teamsync:session-changed";
+let observedToken: string | null | undefined;
+let sessionVersion = 0;
+
+/** Mã phiên cục bộ, không đưa token vào query key hoặc dữ liệu lưu trên đĩa. */
+export function getSessionVersion(): number {
+  const token = getAccessToken();
+  if (token !== observedToken) {
+    observedToken = token;
+    sessionVersion++;
+  }
+  return sessionVersion;
+}
+
+/** Theo dõi cả cookie đổi ở tab khác và cookie tự hết hạn. */
+export function subscribeSession(listener: () => void): () => void {
+  window.addEventListener(SESSION_CHANGED, listener);
+  window.addEventListener("focus", listener);
+  document.addEventListener("visibilitychange", listener);
+  const timer = window.setInterval(listener, 1000);
+  return () => {
+    window.removeEventListener(SESSION_CHANGED, listener);
+    window.removeEventListener("focus", listener);
+    document.removeEventListener("visibilitychange", listener);
+    window.clearInterval(timer);
+  };
+}
+
 function writeCookie(value: string, expires: Date): void {
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${SESSION_COOKIE}=${value}; Path=/; SameSite=Lax; Expires=${expires.toUTCString()}${secure}`;
+  window.dispatchEvent?.(new Event(SESSION_CHANGED));
 }
 
 export function saveSession(accessToken: string, expiresAt: string): void {

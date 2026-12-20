@@ -2,10 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/features/auth/hooks";
+import { NotificationsBell } from "@/features/notifications/components/notifications-bell";
 import { errorMessage } from "@/lib/form-errors";
 import { initials } from "@/lib/initials";
 import { clearSession } from "@/lib/session";
-import { BellIcon, MenuIcon } from "./nav-items";
+import { MenuIcon } from "./nav-items";
 
 type HeaderProps = {
   onMenuClick: () => void;
@@ -40,14 +41,7 @@ export function Header({ onMenuClick }: HeaderProps) {
         <MenuIcon />
       </button>
       <div className="ml-auto flex items-center gap-2">
-        {/* TODO(#26): nối thông báo khi có API */}
-        <button
-          type="button"
-          aria-label="Thông báo"
-          className="rounded-md p-2 text-secondary-text hover:bg-background"
-        >
-          <BellIcon />
-        </button>
+        <NotificationsBell />
         {user && (
           <span className="hidden text-label-md sm:inline">{user.fullName}</span>
         )}
