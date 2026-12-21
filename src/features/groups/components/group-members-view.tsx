@@ -55,11 +55,15 @@ export function GroupMembersView({
   }
 
   if (!group) {
+    // Thẻ này thay cả trang nên thử lại luôn danh sách đang lỗi, không bắt bấm "Thử lại" lần hai.
     return (
       <LoadErrorCard
         message={errorMessage(groupQuery.error)}
-        isRetrying={groupQuery.isFetching}
-        onRetry={() => void groupQuery.refetch()}
+        isRetrying={groupQuery.isFetching || membersQuery.isFetching}
+        onRetry={() => {
+          void groupQuery.refetch();
+          if (membersQuery.isError) void membersQuery.refetch();
+        }}
       />
     );
   }
@@ -88,7 +92,7 @@ export function GroupMembersView({
       {isLeader && <GroupLeaderBanner groupName={group.name} />}
       {feedback && <GroupMembersFeedback feedback={feedback} />}
 
-      {membersQuery.isPending ? (
+      {membersQuery.isPending || (!members && membersQuery.isFetching) ? (
         <LoadingBlock label="Đang tải danh sách thành viên" heightClass="h-64" />
       ) : !members ? (
         <LoadErrorCard
