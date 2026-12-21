@@ -64,6 +64,34 @@ Lệnh `pnpm e2e` ghi thẳng tên từng file kịch bản, vì trên Windows N
 
 Một bước lỗi thì ảnh chụp màn hình được lưu ở `test-results/e2e/` và các bước sau được bỏ qua. Mỗi lần chạy tạo thêm một tài khoản và một nhóm, nên chỉ chạy trên CSDL dev.
 
+## Bản deploy chung
+
+Frontend ở nhánh `main` chạy tại https://teamsync-gamma-nine.vercel.app, gọi server test chung của backend ở https://teamsync-backend-test.onrender.com. Đây là môi trường để nhóm test trong lúc phát triển, chưa phải bản thử nghiệm cho người dùng theo PA01 mục 4.5. Dữ liệu ở đây có thể bị xóa bất cứ lúc nào nên chỉ nhập dữ liệu giả, email dạng `ten@example.com`.
+
+- **Người quản lý project Vercel:** Phạm Sang (GitHub `coangsang`), gói Hobby. Cần đổi biến môi trường, xem log hay deploy lại thì báo người này.
+- **Người quản lý server test backend:** Đặng Sang (GitHub `sangcotdo2407`).
+
+### Trước khi dùng
+
+Backend ngủ sau 15 phút không có request. Khi đó trang báo "Không kết nối được tới máy chủ", còn Console của trình duyệt có thể báo lỗi CORS dù cấu hình đúng. Mở https://teamsync-backend-test.onrender.com/api/health, tải lại tới khi thấy `{"status":"UP"}` (thường 2–3 phút) rồi thử lại. Trước buổi demo nên mở trước vài phút.
+
+### Biến môi trường
+
+| Nơi đặt | Biến | Ý nghĩa |
+| --- | --- | --- |
+| Vercel, môi trường Production | `NEXT_PUBLIC_API_URL` | Địa chỉ backend mà trang gọi tới |
+| Render (backend) | `CORS_ALLOWED_ORIGINS` | Phải có đúng địa chỉ frontend ở trên, không có `/` ở cuối |
+
+- `NEXT_PUBLIC_API_URL` được ghi vào trang lúc build, nên đổi giá trị xong phải deploy lại.
+- Mọi biến `NEXT_PUBLIC_*` đều hiện ra ở trình duyệt. Không đặt khóa bí mật vào các biến này.
+
+### Deploy
+
+- Vercel tự deploy khi có commit mới trên `main`.
+- Không thấy bản mới thì vào project trên Vercel, mục **Deployments**, bấm `…` ở bản mới nhất rồi chọn **Redeploy**. Redeploy build lại đúng commit của bản đó.
+- Bản preview của từng pull request có địa chỉ khác nên bị CORS chặn. Dùng địa chỉ chính ở trên, hoặc chạy trên máy để thử nhánh của mình.
+- Repo phải để public, vì gói Hobby không hỗ trợ repo private của tổ chức ([tài liệu Vercel](https://vercel.com/docs/git)).
+
 ## Cấu trúc thư mục
 
 ```text
