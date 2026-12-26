@@ -88,7 +88,8 @@ Backend ngủ sau 15 phút không có request. Khi đó trang báo "Không kết
 ### Deploy
 
 - Vercel tự deploy khi có commit mới trên `main`.
-- Không thấy bản mới thì vào project trên Vercel, mục **Deployments**, bấm `…` ở bản mới nhất rồi chọn **Redeploy**. Redeploy build lại đúng commit của bản đó.
+- Không thấy bản mới thì vào project trên Vercel, mục **Deployments**, chọn **Create Deployment** và nhập `main` để deploy commit mới nhất.
+- Đổi biến môi trường xong thì bấm `…` ở bản mới nhất rồi chọn **Redeploy**. Redeploy build lại đúng commit của bản đó, không lấy code mới.
 - Bản preview của từng pull request có địa chỉ khác nên bị CORS chặn. Dùng địa chỉ chính ở trên, hoặc chạy trên máy để thử nhánh của mình.
 - Repo phải để public, vì gói Hobby không hỗ trợ repo private của tổ chức ([tài liệu Vercel](https://vercel.com/docs/git)).
 
