@@ -2,12 +2,14 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useCurrentUser } from "@/lib/current-user";
 import { errorMessage } from "@/lib/form-errors";
 import { isGroupNotFoundError, isResourceNotFoundError, parsePositiveIntId } from "../format";
 import { useResource } from "../hooks";
+import { previewKindOf, useCanPreviewPdf } from "../preview";
 import { ResourceInfoCard } from "./resource-info-card";
+import { ResourcePreviewPanel } from "./resource-preview-panel";
 import {
   ResourceDetailSkeleton,
   ResourceNotFound,
@@ -74,6 +76,9 @@ function ResourceDetailContent({
   groupNotFound: ReactNode;
   discussion?: ReactNode;
 }) {
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const previewPanelId = useId();
+  const canPreviewPdf = useCanPreviewPdf();
   const resourceQuery = useResource(groupId, resourceId);
   const currentUserQuery = useCurrentUser();
   const { data: resource, error } = resourceQuery;
@@ -95,6 +100,12 @@ function ResourceDetailContent({
     );
   }
 
+  const rawPreviewKind = previewKindOf(resource.contentType);
+  const previewKind =
+    rawPreviewKind === "image" || (rawPreviewKind === "pdf" && canPreviewPdf)
+      ? rawPreviewKind
+      : null;
+
   return (
     <>
       {/* Tải lại bị lỗi (không phải 404): TanStack giữ dữ liệu cũ nên nhánh `!resource` không bắt được. */}
@@ -107,12 +118,29 @@ function ResourceDetailContent({
         />
       )}
       <div className="grid gap-5 lg:grid-cols-5">
-        <div className="lg:col-span-3">
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-3">
           <ResourceInfoCard
             groupId={groupId}
             resource={resource}
             currentUserId={currentUserQuery.data?.id ?? null}
+            preview={
+              previewKind
+                ? {
+                    isOpen: isPreviewOpen,
+                    panelId: previewPanelId,
+                    onToggle: () => setIsPreviewOpen((open) => !open),
+                  }
+                : undefined
+            }
           />
+          {previewKind && isPreviewOpen && (
+            <ResourcePreviewPanel
+              id={previewPanelId}
+              groupId={groupId}
+              resource={resource}
+              kind={previewKind}
+            />
+          )}
         </div>
         {discussion && <div className="lg:col-span-2">{discussion}</div>}
       </div>

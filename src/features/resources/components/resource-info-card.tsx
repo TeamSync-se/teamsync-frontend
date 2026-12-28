@@ -1,7 +1,9 @@
 "use client";
 
+import { Eye, EyeOff } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { fileKindLabel, fileKindOf, formatFileSize, formatUploadedDateTime } from "../format";
 import type { Resource } from "../types";
@@ -13,10 +15,20 @@ type ResourceInfoCardProps = {
   groupId: number;
   resource: Resource;
   currentUserId: number | null;
+  preview?: {
+    isOpen: boolean;
+    panelId: string;
+    onToggle: () => void;
+  };
 };
 
 /** Khung thông tin tài nguyên bên trái màn hình 4.3. */
-export function ResourceInfoCard({ groupId, resource, currentUserId }: ResourceInfoCardProps) {
+export function ResourceInfoCard({
+  groupId,
+  resource,
+  currentUserId,
+  preview,
+}: ResourceInfoCardProps) {
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
   return (
@@ -59,13 +71,28 @@ export function ResourceInfoCard({ groupId, resource, currentUserId }: ResourceI
           {downloadError}
         </p>
       )}
-      <div>
+      <div className="flex flex-wrap items-center gap-3">
         <ResourceDownloadButton
           groupId={groupId}
           resource={resource}
           variant="full"
           onError={setDownloadError}
         />
+        {preview && (
+          <Button
+            variant="secondary"
+            onClick={preview.onToggle}
+            aria-expanded={preview.isOpen}
+            aria-controls={preview.isOpen ? preview.panelId : undefined}
+          >
+            {preview.isOpen ? (
+              <EyeOff className="size-4" aria-hidden="true" />
+            ) : (
+              <Eye className="size-4" aria-hidden="true" />
+            )}
+            {preview.isOpen ? "Đóng xem trước" : "Xem trước nhanh"}
+          </Button>
+        )}
       </div>
     </Card>
   );

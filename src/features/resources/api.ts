@@ -5,6 +5,7 @@ import type {
   ResourceDownloadUrl,
   ResourceGroup,
   ResourceListQuery,
+  ResourcePreviewUrl,
   UploadResourceInput,
 } from "./types";
 
@@ -40,6 +41,18 @@ export function getResourceDownloadUrl(
 ): Promise<ResourceDownloadUrl> {
   return apiFetch<ResourceDownloadUrl>(
     `${resourcesPath(groupId)}/${resourceId}/download-url`,
+  );
+}
+
+/** Xin URL xem trước (chỉ gọi khi người dùng mở khung xem trước). */
+export function getResourcePreviewUrl(
+  groupId: number,
+  resourceId: number,
+  signal?: AbortSignal,
+): Promise<ResourcePreviewUrl> {
+  return apiFetch<ResourcePreviewUrl>(
+    `${resourcesPath(groupId)}/${resourceId}/preview-url`,
+    { signal },
   );
 }
 
