@@ -5,11 +5,34 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { Page } from "@/lib/api-types";
-import { getMessages, requestSummary, sendMessage } from "./api";
+import { getMessages, requestSummary, searchMessages, sendMessage } from "./api";
 import type { Message, SendMessageInput, SummaryRequest } from "./types";
 
 export function chatMessagesKey(groupId: string) {
   return ["groups", groupId, "messages"] as const;
+}
+
+/**
+ * Không bắt đầu bằng `chatMessagesKey(groupId)` vì realtime hủy hoặc tải lại
+ * mọi khóa có tiền tố đó khi nhận tin mới hoặc kết nối lại.
+ */
+export function messageSearchKey(groupId: string, q: string) {
+  return ["groups", groupId, "message-search", q] as const;
+}
+
+export function useMessageSearch(groupId: string, q: string) {
+  return useInfiniteQuery({
+    queryKey: messageSearchKey(groupId, q),
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => searchMessages(groupId, q, pageParam, signal),
+    getNextPageParam: (lastPage) =>
+      lastPage.page + 1 < lastPage.totalPages ? lastPage.page + 1 : undefined,
+    enabled: q !== "",
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
 }
 
 export function useGroupMessages(groupId: string) {
@@ -121,6 +144,29 @@ export function flattenMessages(pages: readonly Page<Message>[] | undefined): Me
     const items = pages[p].items;
     for (let i = items.length - 1; i >= 0; i -= 1) {
       const msg = items[i];
+      if (!seen.has(msg.id)) {
+        seen.add(msg.id);
+        result.push(msg);
+      }
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Gộp các trang kết quả tìm kiếm (mỗi trang mới nhất trước, trang 0 mới nhất)
+ * giữ nguyên thứ tự mới nhất trước và bỏ trùng theo id.
+ */
+export function flattenSearchResults(
+  pages: readonly Page<Message>[] | undefined,
+): Message[] {
+  if (!pages || pages.length === 0) return [];
+  const seen = new Set<number>();
+  const result: Message[] = [];
+
+  for (const page of pages) {
+    for (const msg of page.items) {
       if (!seen.has(msg.id)) {
         seen.add(msg.id);
         result.push(msg);

@@ -35,6 +35,8 @@ type AiSummaryPanelProps = {
   groupId: string;
   topic: SummaryTopic;
   layout?: AiSummaryLayout;
+  /** Khi đang phủ lớp kết quả tìm kiếm trên màn hẹp, ẩn khung tóm tắt nhưng vẫn giữ mount. */
+  isCovered?: boolean;
   onClose: () => void;
   /** Báo khung có đang hiện kết quả không, để nút ở đầu màn đổi thành "Đã tóm tắt". */
   onResultChange: (hasResult: boolean) => void;
@@ -56,6 +58,7 @@ export function AiSummaryPanel({
   groupId,
   topic,
   layout = "column",
+  isCovered = false,
   onClose,
   onResultChange,
   onNotFound,
@@ -101,7 +104,7 @@ export function AiSummaryPanel({
     <aside
       id={id}
       aria-label="AI tóm tắt trao đổi"
-      className={LAYOUT_CLASSES[layout]}
+      className={`${LAYOUT_CLASSES[layout]} ${isCovered ? "max-lg:invisible" : ""}`.trim()}
     >
       <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h2 className="flex items-center gap-2 text-headline-sm text-primary-text">
