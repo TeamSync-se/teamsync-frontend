@@ -20,6 +20,18 @@ export function getMessages(
   });
 }
 
+export function searchMessages(
+  groupId: string,
+  q: string,
+  page: number,
+  signal?: AbortSignal,
+): Promise<Page<Message>> {
+  return apiFetch<Page<Message>>(`/api/groups/${groupId}/messages`, {
+    query: { q, page, size: MESSAGE_PAGE_SIZE },
+    signal,
+  });
+}
+
 export function sendMessage(
   groupId: string,
   input: SendMessageInput,
