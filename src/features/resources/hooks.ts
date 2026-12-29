@@ -12,6 +12,7 @@ import {
   getResource,
   getResourceDownloadUrl,
   getResourceGroup,
+  getResourcePreviewUrl,
   uploadResource,
 } from "./api";
 import type { ResourceListQuery, UploadResourceInput } from "./types";
@@ -30,6 +31,27 @@ export const resourceKeys = {
     [...resourceKeys.detail(groupId, resourceId), "download-url"] as const,
   group: (groupId: number) => [...resourceKeys.all(groupId), "group"] as const,
 };
+
+/**
+ * Khóa riêng cho URL xem trước, KHÔNG nằm dưới `resourceKeys.all` hay `detail`:
+ * lỗi 404 và thread thảo luận tải lại các khóa đó, nếu nằm dưới thì khung đang mở
+ * sẽ tự tải lại hoặc lặp vô hạn.
+ */
+export function resourcePreviewKey(groupId: number, resourceId: number) {
+  return ["groups", groupId, "resource-preview-url", resourceId] as const;
+}
+
+export function useResourcePreviewUrl(groupId: number, resourceId: number) {
+  return useQuery({
+    queryKey: resourcePreviewKey(groupId, resourceId),
+    queryFn: ({ signal }) => getResourcePreviewUrl(groupId, resourceId, signal),
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
 
 export function useGroupResources(groupId: number, query: ResourceListQuery) {
   return useQuery({

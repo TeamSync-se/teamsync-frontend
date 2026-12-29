@@ -21,6 +21,12 @@ export type ResourceDownloadUrl = {
   expiresAt: string;
 };
 
+/** URL xem trước do backend ký, chỉ dùng được tới `expiresAt`. */
+export type ResourcePreviewUrl = {
+  url: string;
+  expiresAt: string;
+};
+
 /** Tham số của `GET /api/groups/{groupId}/resources`. */
 export type ResourceListQuery = {
   page: number;
